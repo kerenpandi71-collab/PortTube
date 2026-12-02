@@ -2,15 +2,19 @@ package com.kerenpandi.porttube
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.Bundle
+import android.os.Message
+import android.view.Gravity
 import android.view.View
 import android.webkit.CookieManager
-import android.webkit.WebResourceResponse
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayInputStream
@@ -22,6 +26,7 @@ class MainActivity : Activity() {
     private lateinit var tabShorts: TextView
     private lateinit var tabSubs: TextView
     private lateinit var tabHistory: TextView
+    private lateinit var dialogContainer: FrameLayout
     private var currentTab = 0
 
     companion object {
@@ -57,6 +62,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         webView = findViewById(R.id.web_view)
+        dialogContainer = findViewById(R.id.web_dialog_container)
         tabHome = findViewById(R.id.tab_home)
         tabShorts = findViewById(R.id.tab_shorts)
         tabSubs = findViewById(R.id.tab_subs)
@@ -97,12 +103,23 @@ class MainActivity : Activity() {
             useWideViewPort = true
             loadWithOverviewMode = true
             builtInZoomControls = false
+            displayZoomControls = false
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             cacheMode = WebSettings.LOAD_DEFAULT
             userAgentString =
                 "Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
         }
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+
+        // rasa aplikasi: tanpa glow, tanpa seleksi teks, tanpa scrollbar
+        webView.overScrollMode = View.OVER_SCROLL_NEVER
+        webView.isVerticalScrollBarEnabled = false
+        webView.isHorizontalScrollBarEnabled = false
+        webView.setOnLongClickListener { true }
+        webView.isHapticFeedbackEnabled = false
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -128,6 +145,63 @@ class MainActivity : Activity() {
                 injectAdBlock()
             }
         }
+
+        webView.webChromeClient = object : WebChromeClient() {
+            // dipakai alur login Google (popup OAuth)
+            override fun onCreateWindow(
+                view: WebView,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: Message
+            ): Boolean {
+                val popup = WebView(this@MainActivity)
+                popup.settings.javaScriptEnabled = true
+                popup.settings.domStorageEnabled = true
+                popup.settings.setSupportMultipleWindows(false)
+                popup.settings.userAgentString = webView.settings.userAgentString
+                CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true)
+                popup.setBackgroundColor(Color.WHITE)
+
+                popup.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                        val host = request.url.host ?: return false
+                        val allowed = host.endsWith("google.com") ||
+                            host.endsWith("youtube.com") ||
+                            host.endsWith("gstatic.com") ||
+                            host.endsWith("googleapis.com") ||
+                            host.endsWith("googleusercontent.com") ||
+                            host.endsWith("youtube-nocookie.com") ||
+                            host.endsWith("youtu.be")
+                        if (allowed) return false
+                        return try {
+                            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, request.url))
+                            true
+                        } catch (_: Exception) {
+                            true
+                        }
+                    }
+                }
+                popup.webChromeClient = object : WebChromeClient() {
+                    override fun onCloseWindow(window: WebView) {
+                        dialogContainer.removeAllViews()
+                        dialogContainer.visibility = View.GONE
+                        window.destroy()
+                    }
+                }
+
+                dialogContainer.visibility = View.VISIBLE
+                dialogContainer.addView(
+                    popup,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+                (resultMsg.obj as WebView.WebViewTransport).setWebView(popup)
+                resultMsg.sendToTarget()
+                return true
+            }
+        }
     }
 
     private fun injectAdBlock() {
@@ -147,7 +221,16 @@ class MainActivity : Activity() {
                 'ytm-paid-content-overlay-renderer','ytd-banner-promo-renderer',
                 'ytm-companion-slot-renderer','.ytp-ad-action-interactive'
               ].join(',') + '{display:none !important;}';
-              document.documentElement.appendChild(style);
+
+              var appStyle = document.createElement('style');
+              appStyle.textContent = [
+                'ytm-pivot-bar-renderer','#bottom-nav','.pivot-bar',
+                'ytm-open-app','ytm-mealbar-promo-renderer',
+                'ytm-statement-banner-renderer','.yt-spec-banner',
+                'a[href*="/howyoutubeworks"]','#footer'
+              ].join(',') + '{display:none !important;}' +
+              '#page-manager{padding-bottom:0 !important;}';
+              document.documentElement.appendChild(appStyle);
 
               var mutedByUs = false;
               var adWasShowing = false;
@@ -221,6 +304,16 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
+        if (dialogContainer.visibility == View.VISIBLE && dialogContainer.childCount > 0) {
+            val popup = dialogContainer.getChildAt(0) as? WebView
+            if (popup != null && popup.canGoBack()) {
+                popup.goBack()
+            } else {
+                dialogContainer.removeAllViews()
+                dialogContainer.visibility = View.GONE
+            }
+            return
+        }
         if (webView.canGoBack()) {
             webView.goBack()
         } else {
@@ -239,6 +332,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         webView.onPause()
+        CookieManager.getInstance().flush()
         super.onPause()
     }
 
