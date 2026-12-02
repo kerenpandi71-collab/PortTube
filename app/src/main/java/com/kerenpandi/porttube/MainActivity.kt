@@ -104,8 +104,7 @@ class MainActivity : Activity() {
             loadWithOverviewMode = true
             builtInZoomControls = false
             displayZoomControls = false
-            setSupportMultipleWindows(true)
-            javaScriptCanOpenWindowsAutomatically = true
+            setSupportMultipleWindows(false)
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             cacheMode = WebSettings.LOAD_DEFAULT
             userAgentString =
@@ -146,63 +145,6 @@ class MainActivity : Activity() {
             }
         }
 
-        webView.webChromeClient = object : WebChromeClient() {
-            // dipakai alur login Google (popup OAuth)
-            override fun onCreateWindow(
-                view: WebView,
-                isDialog: Boolean,
-                isUserGesture: Boolean,
-                resultMsg: Message
-            ): Boolean {
-                val popup = WebView(this@MainActivity)
-                popup.settings.javaScriptEnabled = true
-                popup.settings.domStorageEnabled = true
-                popup.settings.setSupportMultipleWindows(false)
-                popup.settings.userAgentString = webView.settings.userAgentString
-                CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true)
-                popup.setBackgroundColor(Color.WHITE)
-
-                popup.webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
-                        val host = request.url.host ?: return false
-                        val allowed = host.endsWith("google.com") ||
-                            host.endsWith("youtube.com") ||
-                            host.endsWith("gstatic.com") ||
-                            host.endsWith("googleapis.com") ||
-                            host.endsWith("googleusercontent.com") ||
-                            host.endsWith("youtube-nocookie.com") ||
-                            host.endsWith("youtu.be")
-                        if (allowed) return false
-                        return try {
-                            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, request.url))
-                            true
-                        } catch (_: Exception) {
-                            true
-                        }
-                    }
-                }
-                popup.webChromeClient = object : WebChromeClient() {
-                    override fun onCloseWindow(window: WebView) {
-                        dialogContainer.removeAllViews()
-                        dialogContainer.visibility = View.GONE
-                        window.destroy()
-                    }
-                }
-
-                dialogContainer.visibility = View.VISIBLE
-                dialogContainer.addView(
-                    popup,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT
-                    )
-                )
-                (resultMsg.obj as WebView.WebViewTransport).setWebView(popup)
-                resultMsg.sendToTarget()
-                return true
-            }
-        }
-    }
 
     private fun injectAdBlock() {
         val js = """
@@ -245,24 +187,12 @@ class MainActivity : Activity() {
                   for (var i = 0; i < skip.length; i++) skip[i].click();
 
                   var mp = document.getElementById('movie_player');
-                  var adShowing = (mp && mp.classList.contains('ad-showing')) ||
-                    !!document.querySelector('.ytp-ad-player-overlay-layout,.ytp-ad-preview-container,' +
-                      '.ytp-ad-message-container,.videoAdUi');
-                  var skipBtnVisible = !!document.querySelector(
-                    '.ytp-ad-skip-button-modern,.ytp-ad-skip-button,.ytp-skip-ad-button,' +
-                    '.ytp-ad-skip-button-slot button,.videoAdUiSkipButton');
-                  var realAd = adShowing && (skipBtnVisible ||
-                    (mp && mp.classList.contains('ad-showing')));
+                  var adShowing = mp && mp.classList.contains('ad-showing');
                   var v = document.querySelector('video.html5-main-video');
-                  if (realAd) {
-                    if (v && !v.muted) { v.muted = true; mutedByUs = true; }
-                    if (v && v.duration && isFinite(v.duration) && v.duration > 0.5 &&
-                        v.currentTime < v.duration - 0.4) {
-                      v.currentTime = v.duration;
-                      if (mp && mp.seekTo) { try { mp.seekTo(v.duration, true); } catch (e) {} }
-                    }
+                  if (adShowing && !adWasShowing) {
                     adWasShowing = true;
-                  } else if (adWasShowing) {
+                    if (v && !v.muted) { v.muted = true; mutedByUs = true; }
+                  } else if (!adShowing && adWasShowing) {
                     adWasShowing = false;
                     if (v && mutedByUs) { v.muted = false; mutedByUs = false; }
                     if (v) { try { v.play(); } catch (e) {} }
@@ -304,16 +234,6 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
-        if (dialogContainer.visibility == View.VISIBLE && dialogContainer.childCount > 0) {
-            val popup = dialogContainer.getChildAt(0) as? WebView
-            if (popup != null && popup.canGoBack()) {
-                popup.goBack()
-            } else {
-                dialogContainer.removeAllViews()
-                dialogContainer.visibility = View.GONE
-            }
-            return
-        }
         if (webView.canGoBack()) {
             webView.goBack()
         } else {
