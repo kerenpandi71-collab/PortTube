@@ -42,7 +42,17 @@ class MainActivity : Activity() {
             "googletagmanager.com",
             "adsystem.com",
             "scorecardresearch.com",
-            "quantserve.com"
+            "quantserve.com",
+            "adnxs.com",
+            "adform.net",
+            "amazon-adsystem.com",
+            "taboola.com",
+            "outbrain.com",
+            "criteo.com",
+            "pubmatic.com",
+            "rubiconproject.com",
+            "openx.net",
+            "serving-sys.com"
         )
         private val AD_PATHS = listOf(
             "/pagead/",
@@ -50,11 +60,15 @@ class MainActivity : Activity() {
             "/ptracking",
             "/get_midroll_info",
             "youtube.com/api/stats/ads",
+            "/pagead/lvz",
+            "/youtubei/v1/player/ad_break",
+            "/youtubei/v1/log_event?alt=json",
             "&adformat=",
             "/ad_break?",
             "&oad=",
             "ad_type=",
-            "adunit="
+            "adunit=",
+            "ad_slot="
         )
     }
 
@@ -124,59 +138,29 @@ class MainActivity : Activity() {
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val uri = request.url
-                val scheme = uri.scheme?.lowercase() ?: return true
+                return routeInsideApp(view, request.url.toString())
+            }
 
-                if (scheme == "http" || scheme == "https") {
-                    val host = uri.host?.lowercase() ?: return true
-                    if (isYouTubeHost(host) || host == "googlevideo.com" || host.endsWith(".googlevideo.com")) {
-                        return false
-                    }
-                    openExternalUrl(uri.toString())
-                    return true
-                }
-
-                // YouTube mobile web sometimes emits intent:// links for comments,
-                // sharing and other in-page actions. Keep YouTube destinations in
-                // this WebView instead of asking WebView to load an unknown scheme.
-                if (scheme == "intent") {
-                    val raw = uri.toString()
-                    val intentFallback = runCatching {
-                        Intent.parseUri(raw, Intent.URI_INTENT_SCHEME)
-                            .getStringExtra("browser_fallback_url")
-                    }.getOrNull()
-
-                    val intentData = raw.substringBefore("#Intent;")
-                        .replaceFirst(Regex("^intent://", RegexOption.IGNORE_CASE), "https://")
-                    val candidate = sequenceOf(intentData, intentFallback)
-                        .filterNotNull()
-                        .firstOrNull { value ->
-                            runCatching {
-                                val parsed = Uri.parse(value)
-                                (parsed.scheme == "http" || parsed.scheme == "https") &&
-                                    isYouTubeHost(parsed.host?.lowercase().orEmpty())
-                            }.getOrDefault(false)
-                        }
-
-                    if (candidate != null) {
-                        view.loadUrl(candidate)
-                    } else if (!intentFallback.isNullOrBlank()) {
-                        openExternalUrl(intentFallback)
-                    }
-                    return true
-                }
-
-                // Do not let unsupported schemes reach WebView and render
-                // ERR_UNKNOWN_URL_SCHEME.
-                return true
+            @Suppress("DEPRECATION")
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                return routeInsideApp(view, url)
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                val url = request.url.toString()
-                val host = request.url.host ?: return null
-                val blocked = AD_HOSTS.any { host.endsWith(it) } || AD_PATHS.any { url.contains(it) }
-                if (blocked) {
-                    return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                val uri = request.url
+                val host = uri.host?.lowercase().orEmpty()
+                val url = uri.toString().lowercase()
+                val blockedHost = AD_HOSTS.any { host == it || host.endsWith(".$it") }
+                val blockedPath = AD_PATHS.any { url.contains(it) }
+                if (blockedHost || blockedPath) {
+                    return WebResourceResponse(
+                        "text/plain",
+                        "utf-8",
+                        204,
+                        "No Content",
+                        emptyMap(),
+                        ByteArrayInputStream(ByteArray(0))
+                    )
                 }
                 return null
             }
@@ -188,20 +172,58 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun isYouTubeHost(host: String): Boolean {
-        return host == "youtube.com" || host.endsWith(".youtube.com") ||
-            host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com") ||
-            host == "youtu.be"
-    }
+    /**
+     * Keep every web destination inside Geco. YouTube's intent:// links are
+     * converted back to their HTTP(S) data URI instead of launching a browser
+     * or the official YouTube app.
+     */
+    private fun routeInsideApp(view: WebView, rawUrl: String): Boolean {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return true
+        val scheme = uri.scheme?.lowercase().orEmpty()
 
-    private fun openExternalUrl(url: String) {
-        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
-        if (uri.scheme != "http" && uri.scheme != "https") return
-        runCatching {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-        }.onFailure {
-            Toast.makeText(this, "Tidak ada browser untuk membuka tautan", Toast.LENGTH_SHORT).show()
+        if (scheme == "http" || scheme == "https") {
+            return false
         }
+
+        if (scheme == "intent") {
+            val parsedIntent = runCatching {
+                Intent.parseUri(rawUrl, Intent.URI_INTENT_SCHEME)
+            }.getOrNull()
+
+            val parsedData = parsedIntent?.dataString
+            val fallback = parsedIntent?.getStringExtra("browser_fallback_url")
+            val reconstructed = rawUrl.substringBefore("#Intent;")
+                .replaceFirst(Regex("^intent://", RegexOption.IGNORE_CASE), "https://")
+
+            val destination = sequenceOf(parsedData, reconstructed, fallback)
+                .filterNotNull()
+                .firstOrNull { candidate ->
+                    runCatching {
+                        val parsed = Uri.parse(candidate)
+                        parsed.scheme.equals("http", true) || parsed.scheme.equals("https", true)
+                    }.getOrDefault(false)
+                }
+
+            if (destination != null) {
+                view.loadUrl(destination)
+            } else {
+                Toast.makeText(this, "Tautan ini tidak didukung", Toast.LENGTH_SHORT).show()
+            }
+            return true
+        }
+
+        // Handle common YouTube app-link forms without leaving the app.
+        if (scheme == "vnd.youtube") {
+            val videoId = uri.schemeSpecificPart.substringBefore("?").trimStart('/')
+            if (videoId.isNotBlank()) {
+                view.loadUrl("https://m.youtube.com/watch?v=" + Uri.encode(videoId))
+            }
+            return true
+        }
+
+        // Do not launch external applications for mailto:, market:, custom
+        // schemes, or unknown protocols. The user remains in Geco.
+        return true
     }
 
     private fun injectAdBlock() {
@@ -231,6 +253,40 @@ class MainActivity : Activity() {
               ].join(',') + '{display:none !important;}' +
               '#page-manager{padding-bottom:0 !important;}';
               document.documentElement.appendChild(appStyle);
+
+              // YouTube inserts promoted cards dynamically after navigation.
+              // Observe new nodes as well as applying the initial cosmetic rules.
+              var adSelectors = [
+                'ytm-promoted-video-renderer','ytm-promoted-sparkles-web-renderer',
+                'ytd-display-ad-renderer','ytd-promoted-sparkles-web-renderer',
+                'ytd-in-feed-ad-layout-renderer','ytm-in-feed-ad-layout-renderer',
+                'ytd-compact-promoted-video-renderer','ytm-companion-slot-renderer',
+                'ytd-banner-promo-renderer','ytm-paid-content-overlay-renderer',
+                '.ytp-ad-player-overlay-layout','#player-ads','.ytp-ad-overlay-container'
+              ];
+              var hideAds = function(root){
+                try {
+                  if (root.nodeType !== 1 && root !== document) return;
+                  if (root.matches && root.matches(adSelectors.join(','))) {
+                    root.style.setProperty('display','none','important');
+                  }
+                  if (root.querySelectorAll) {
+                    var found = root.querySelectorAll(adSelectors.join(','));
+                    for (var n = 0; n < found.length; n++) {
+                      found[n].style.setProperty('display','none','important');
+                    }
+                  }
+                } catch(e) {}
+              };
+              hideAds(document);
+              try {
+                new MutationObserver(function(records){
+                  for (var r = 0; r < records.length; r++) {
+                    var nodes = records[r].addedNodes || [];
+                    for (var n = 0; n < nodes.length; n++) hideAds(nodes[n]);
+                  }
+                }).observe(document.documentElement, {childList:true,subtree:true});
+              } catch(e) {}
 
               var mutedByUs = false;
               var adWasShowing = false;
