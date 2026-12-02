@@ -144,7 +144,7 @@ class MainActivity : Activity() {
                 injectAdBlock()
             }
         }
-
+    }
 
     private fun injectAdBlock() {
         val js = """
