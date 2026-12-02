@@ -2,6 +2,8 @@ package com.kerenpandi.porttube
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Message
@@ -122,11 +124,51 @@ class MainActivity : Activity() {
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val host = request.url.host ?: return false
-                return !(host.endsWith("youtube.com") ||
-                    host.endsWith("youtube-nocookie.com") ||
-                    host.endsWith("youtu.be") ||
-                    host.endsWith("googlevideo.com"))
+                val uri = request.url
+                val scheme = uri.scheme?.lowercase() ?: return true
+
+                if (scheme == "http" || scheme == "https") {
+                    val host = uri.host?.lowercase() ?: return true
+                    if (isYouTubeHost(host) || host == "googlevideo.com" || host.endsWith(".googlevideo.com")) {
+                        return false
+                    }
+                    openExternalUrl(uri.toString())
+                    return true
+                }
+
+                // YouTube mobile web sometimes emits intent:// links for comments,
+                // sharing and other in-page actions. Keep YouTube destinations in
+                // this WebView instead of asking WebView to load an unknown scheme.
+                if (scheme == "intent") {
+                    val raw = uri.toString()
+                    val intentFallback = runCatching {
+                        Intent.parseUri(raw, Intent.URI_INTENT_SCHEME)
+                            .getStringExtra("browser_fallback_url")
+                    }.getOrNull()
+
+                    val intentData = raw.substringBefore("#Intent;")
+                        .replaceFirst(Regex("^intent://", RegexOption.IGNORE_CASE), "https://")
+                    val candidate = sequenceOf(intentData, intentFallback)
+                        .filterNotNull()
+                        .firstOrNull { value ->
+                            runCatching {
+                                val parsed = Uri.parse(value)
+                                (parsed.scheme == "http" || parsed.scheme == "https") &&
+                                    isYouTubeHost(parsed.host?.lowercase().orEmpty())
+                            }.getOrDefault(false)
+                        }
+
+                    if (candidate != null) {
+                        view.loadUrl(candidate)
+                    } else if (!intentFallback.isNullOrBlank()) {
+                        openExternalUrl(intentFallback)
+                    }
+                    return true
+                }
+
+                // Do not let unsupported schemes reach WebView and render
+                // ERR_UNKNOWN_URL_SCHEME.
+                return true
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -143,6 +185,22 @@ class MainActivity : Activity() {
                 super.onPageFinished(view, url)
                 injectAdBlock()
             }
+        }
+    }
+
+    private fun isYouTubeHost(host: String): Boolean {
+        return host == "youtube.com" || host.endsWith(".youtube.com") ||
+            host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com") ||
+            host == "youtu.be"
+    }
+
+    private fun openExternalUrl(url: String) {
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        if (uri.scheme != "http" && uri.scheme != "https") return
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        }.onFailure {
+            Toast.makeText(this, "Tidak ada browser untuk membuka tautan", Toast.LENGTH_SHORT).show()
         }
     }
 
