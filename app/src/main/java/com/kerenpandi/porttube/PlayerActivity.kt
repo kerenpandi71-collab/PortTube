@@ -152,9 +152,15 @@ class PlayerActivity : PipActivity() {
                             startActivity(intent)
                         }
                     }
-                    setupRelated(info.relatedItems)
                     WatchHistory.save(this@PlayerActivity, url, info.name, resumePositionMs, 0L, info.thumbnails.maxByOrNull { it.height }?.url.orEmpty(), info.uploaderName)
+                    // Start playback immediately; validate related videos in the background.
                     setupPlayer(info)
+                    executor.execute {
+                        val playableRelatedItems = PlayableVideoFilter.filter(
+                            this@PlayerActivity, info.relatedItems, "Filter video terkait"
+                        )
+                        runOnUiThread { setupRelated(playableRelatedItems) }
+                    }
                 }
             } catch (e: Exception) {
                 AppErrorLog.record(this@PlayerActivity, "Ekstraksi video", e.message ?: e.toString(), e)

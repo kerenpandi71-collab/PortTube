@@ -207,7 +207,8 @@ class MainActivity : AppCompatActivity() {
 
             // Rank by repeated overlap with related-video lists from recent watches,
             // with a smaller trend boost for discovery and variety.
-            val items = merged.values.sortedByDescending { recommendationScores[it.url] ?: 0.0 }
+            val rankedItems = merged.values.sortedByDescending { recommendationScores[it.url] ?: 0.0 }
+            val items = PlayableVideoFilter.filter(this@MainActivity, rankedItems, "Filter rekomendasi")
             kioskExtractor = trendExtractor
             searchQuery = null
             nextPage = trendNextPage
@@ -246,7 +247,8 @@ class MainActivity : AppCompatActivity() {
                 nextPage = info.nextPage
                 // Surface channel matches first so channel searches are immediately discoverable.
                 val ordered = info.relatedItems.sortedBy { if (it is ChannelInfoItem) 0 else 1 }
-                runOnUiThread { showItems(ordered) }
+                val playableItems = PlayableVideoFilter.filter(this@MainActivity, ordered, "Filter pencarian")
+                runOnUiThread { showItems(playableItems) }
             } catch (e: Exception) {
                 AppErrorLog.record(this@MainActivity, "Pencarian", e.message ?: e.toString(), e)
                 error = e.message ?: e.toString()
@@ -292,10 +294,30 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            if (items != null && items.isNotEmpty()) {
-                runOnUiThread { showItems(items) }
+            var playableItems = items?.let {
+                PlayableVideoFilter.filter(this@MainActivity, it, "Filter feed")
+            }.orEmpty()
+
+            // If the kiosk supplied only unavailable videos, try a normal YouTube search.
+            if (playableItems.isEmpty() && kioskExtractor != null) {
+                kioskExtractor = null
+                try {
+                    val qh = ServiceList.YouTube.searchQHFactory.fromQuery(fallbackQuery)
+                    val searchInfo = SearchInfo.getInfo(ServiceList.YouTube, qh)
+                    searchQuery = fallbackQuery
+                    nextPage = searchInfo.nextPage
+                    playableItems = PlayableVideoFilter.filter(
+                        this@MainActivity, searchInfo.relatedItems, "Filter fallback feed"
+                    )
+                } catch (e: Exception) {
+                    error = e.message ?: error
+                }
+            }
+
+            if (playableItems.isNotEmpty()) {
+                runOnUiThread { showItems(playableItems) }
             } else {
-                runOnUiThread { showError("Gagal memuat: ${error ?: "tidak ada video"}") }
+                runOnUiThread { showError("Tidak ada video yang lolos pemeriksaan pemutaran. ${error ?: ""}") }
             }
         }
     }
@@ -329,8 +351,9 @@ class MainActivity : AppCompatActivity() {
             kioskExtractor = null
             searchQuery = null
             nextPage = null
-            if (merged.isNotEmpty()) {
-                runOnUiThread { showItems(merged) }
+            val playableItems = PlayableVideoFilter.filter(this@MainActivity, merged, "Filter langganan")
+            if (playableItems.isNotEmpty()) {
+                runOnUiThread { showItems(playableItems) }
             } else {
                 runOnUiThread { showError(error ?: "Tidak ada video") }
             }
@@ -363,12 +386,13 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 AppErrorLog.record(this@MainActivity, "Muat halaman berikutnya", e.message ?: e.toString(), e)
             }
+            val playableItems = result?.let {
+                PlayableVideoFilter.filter(this@MainActivity, it.items, "Filter halaman berikutnya")
+            }.orEmpty()
             runOnUiThread {
                 loadingMore = false
-                result?.let {
-                    nextPage = if (it.hasNextPage()) it.nextPage else null
-                    adapter.addItems(it.items)
-                }
+                result?.let { nextPage = if (it.hasNextPage()) it.nextPage else null }
+                if (playableItems.isNotEmpty()) adapter.addItems(playableItems)
             }
         }
     }
