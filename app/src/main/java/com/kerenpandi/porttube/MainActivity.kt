@@ -155,6 +155,8 @@ class MainActivity : AppCompatActivity() {
         setLoading(true)
         executor.execute {
             val merged = LinkedHashMap<String, InfoItem>()
+            val recommendationScores = HashMap<String, Double>()
+            val watchedUrls = HashSet<String>()
             var trendExtractor: KioskExtractor<InfoItem>? = null
             var trendNextPage: Page? = null
             var error: String? = null
@@ -162,14 +164,19 @@ class MainActivity : AppCompatActivity() {
             // Build a broader local recommendation mix from several recent
             // watches instead of relying on only the newest video's related list.
             val recentHistory = try { WatchHistory.get(this).take(4) } catch (_: Exception) { emptyList() }
+            recentHistory.forEach { watchedUrls.add(it.url) }
             for (entry in recentHistory) {
                 try {
                     val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(
                         ServiceList.YouTube, entry.url
                     )
+                    val historyWeight = 6.0 - (recentHistory.indexOf(entry) * 0.8)
                     info.relatedItems
-                        .filter { it !is ChannelInfoItem && it !is PlaylistInfoItem }
-                        .forEach { item -> merged.putIfAbsent(item.url, item) }
+                        .filter { it !is ChannelInfoItem && it !is PlaylistInfoItem && !watchedUrls.contains(it.url) }
+                        .forEach { item ->
+                            merged.putIfAbsent(item.url, item)
+                            recommendationScores[item.url] = (recommendationScores[item.url] ?: 0.0) + historyWeight
+                        }
                 } catch (e: Exception) {
                     error = e.message ?: error
                 }
@@ -184,13 +191,18 @@ class MainActivity : AppCompatActivity() {
                 trendExtractor = ext
                 trendNextPage = page.nextPage
                 page.items
-                    .filter { it !is ChannelInfoItem && it !is PlaylistInfoItem }
-                    .forEach { item -> merged.putIfAbsent(item.url, item) }
+                    .filter { it !is ChannelInfoItem && it !is PlaylistInfoItem && !watchedUrls.contains(it.url) }
+                    .forEach { item ->
+                        merged.putIfAbsent(item.url, item)
+                        recommendationScores[item.url] = (recommendationScores[item.url] ?: 0.0) + 2.0
+                    }
             } catch (e: Exception) {
                 error = e.message ?: error
             }
 
-            val items = merged.values.toList()
+            // Rank by repeated overlap with related-video lists from recent watches,
+            // with a smaller trend boost for discovery and variety.
+            val items = merged.values.sortedByDescending { recommendationScores[it.url] ?: 0.0 }
             kioskExtractor = trendExtractor
             searchQuery = null
             nextPage = trendNextPage
@@ -227,7 +239,9 @@ class MainActivity : AppCompatActivity() {
                 kioskExtractor = null
                 searchQuery = query
                 nextPage = info.nextPage
-                runOnUiThread { showItems(info.relatedItems) }
+                // Surface channel matches first so channel searches are immediately discoverable.
+                val ordered = info.relatedItems.sortedBy { if (it is ChannelInfoItem) 0 else 1 }
+                runOnUiThread { showItems(ordered) }
             } catch (e: Exception) {
                 error = e.message ?: e.toString()
             }
