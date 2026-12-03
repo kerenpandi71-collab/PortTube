@@ -57,8 +57,6 @@ class PlayerActivity : PipActivity() {
     private lateinit var btnLike: TextView
     private lateinit var btnSubscribe: TextView
 
-    // WAJIB property (bukan lazy) supaya activity-result launcher terdaftar sebelum RESUMED
-    private val googleAuth = GoogleAuthDelegate(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,7 +114,6 @@ class PlayerActivity : PipActivity() {
             if (canonical != null) {
                 val intent = Intent(this, CommentsActivity::class.java)
                 intent.putExtra(CommentsActivity.EXTRA_URL, canonical)
-                currentUploaderUrl?.let { intent.putExtra(CommentsActivity.EXTRA_CHANNEL_ID, it) }
                 startActivity(intent)
             }
         }
@@ -286,38 +283,18 @@ class PlayerActivity : PipActivity() {
     }
 
     private fun refreshLikeUi() {
-        btnLike.text = if (isLiked()) "\ud83d\udc4d Disukai" else "\ud83d\udc4d Like"
+        btnLike.text = if (isLiked()) "★ Favorit" else "☆ Favorit"
     }
 
     private fun onLikeClicked() {
-        if (isLiked()) {
-            toast("Video ini sudah kamu sukai")
-            return
-        }
-        toast("Minta izin login Google...")
-        googleAuth.requestToken { token ->
-            if (token == null) {
-                toast("Login dibatalkan atau gagal")
-                return@requestToken
-            }
-            val vid = currentVideoId
-            executor.execute {
-                val err = YouTubeActions.likeVideo(token, vid)
-                runOnUiThread {
-                    if (err == null) {
-                        val set = HashSet(likePrefs().getStringSet("videos", emptySet()) ?: emptySet())
-                        set.add(vid)
-                        likePrefs().edit().putStringSet("videos", set).apply()
-                        refreshLikeUi()
-                        toast("Terima kasih sudah like \u2705")
-                    } else {
-                        toast(err)
-                    }
-                }
-            }
-        }
+        val id = currentVideoId
+        if (id.isEmpty()) { toast("Video belum siap"); return }
+        val saved = HashSet(likePrefs().getStringSet("videos", emptySet()) ?: emptySet())
+        val isNowSaved = if (saved.contains(id)) { saved.remove(id); false } else { saved.add(id); true }
+        likePrefs().edit().putStringSet("videos", saved).apply()
+        refreshLikeUi()
+        toast(if (isNowSaved) "Video disimpan ke Favorit PortTube" else "Video dihapus dari Favorit")
     }
-
     private fun onShareClicked() {
         val url = videoUrl ?: return
         val send = Intent(Intent.ACTION_SEND)
@@ -330,7 +307,7 @@ class PlayerActivity : PipActivity() {
 
     private fun isSubscribedHere(): Boolean {
         val up = currentUploaderUrl ?: return false
-        return subscribePrefs().getStringSet("channels", emptySet())?.contains(up) == true
+        return SubscriptionStore.contains(this, up)
     }
 
     private fun refreshSubscribeUi() {
@@ -347,22 +324,11 @@ class PlayerActivity : PipActivity() {
 
     private fun toggleSubscribe() {
         val up = currentUploaderUrl
-        if (up.isNullOrEmpty()) {
-            toast("Channel belum termuat, coba lagi sebentar")
-            return
-        }
-        val set = HashSet(subscribePrefs().getStringSet("channels", emptySet()) ?: emptySet())
-        if (set.contains(up)) {
-            set.remove(up)
-            toast("Berhenti mengikuti channel")
-        } else {
-            set.add(up)
-            toast("Subscribe \u2705 Lihat tab Langganan")
-        }
-        subscribePrefs().edit().putStringSet("channels", set).apply()
+        if (up.isNullOrEmpty()) { toast("Channel belum termuat, coba lagi sebentar"); return }
+        val subscribed = SubscriptionStore.toggle(this, up)
         refreshSubscribeUi()
+        toast(if (subscribed) "Channel ditambahkan ke Langganan PortTube" else "Channel dihapus dari Langganan PortTube")
     }
-
     private fun openChannel() {
         val up = currentUploaderUrl
         if (up.isNullOrEmpty()) {

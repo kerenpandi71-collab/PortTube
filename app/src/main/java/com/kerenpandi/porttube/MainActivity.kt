@@ -7,6 +7,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.media3.ui.PlayerView
@@ -29,6 +30,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progress: View
     private lateinit var errorView: TextView
     private val executor = Executors.newSingleThreadExecutor()
+    private val exportSubscriptions = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) try {
+            contentResolver.openOutputStream(uri)?.use { it.write(SubscriptionStore.exportJson(this).toByteArray(Charsets.UTF_8)) }
+            android.widget.Toast.makeText(this, "Backup langganan berhasil disimpan", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) { android.widget.Toast.makeText(this, "Gagal ekspor: " + e.message, android.widget.Toast.LENGTH_LONG).show() }
+    }
+
+    private val importSubscriptions = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) try {
+            val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("File tidak bisa dibaca")
+            val count = SubscriptionStore.importJson(this, json)
+            android.widget.Toast.makeText(this, count.toString() + " channel baru diimpor", android.widget.Toast.LENGTH_LONG).show()
+        } catch (e: Exception) { android.widget.Toast.makeText(this, "Gagal impor: " + e.message, android.widget.Toast.LENGTH_LONG).show() }
+    }
 
     // state feed aktif (kiosk atau pencarian)
     private var kioskExtractor: KioskExtractor<InfoItem>? = null
@@ -40,6 +55,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4104)
+        }
 
         rv = findViewById(R.id.rv)
         progress = findViewById(R.id.progress)
@@ -76,6 +96,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.btn_error_logs).setOnClickListener {
             startActivity(Intent(this, ErrorLogActivity::class.java))
         }
+        findViewById<TextView>(R.id.btn_export_subs).setOnClickListener { exportSubscriptions.launch("porttube-subscriptions.json") }
+        findViewById<TextView>(R.id.btn_import_subs).setOnClickListener { importSubscriptions.launch(arrayOf("application/json", "text/*")) }
 
         val input = findViewById<EditText>(R.id.search_input)
         findViewById<TextView>(R.id.btn_search).setOnClickListener {
@@ -352,10 +374,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadSubscriptions() {
         setLoading(true)
-        val channels = HashSet(
-            getSharedPreferences("porttube_subs", MODE_PRIVATE)
-                .getStringSet("channels", emptySet()) ?: emptySet()
-        )
+        val channels = SubscriptionStore.getAll(this)
         executor.execute {
             val merged = ArrayList<InfoItem>()
             var error: String? = null

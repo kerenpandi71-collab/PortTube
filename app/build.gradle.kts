@@ -15,16 +15,6 @@ android {
         versionName = "1.6.7"
     }
 
-    signingConfigs {
-        getByName("debug") {
-            // keystore tetap di-commit supaya SHA-1 stabil (dibutuhkan untuk OAuth Client ID Google)
-            storeFile = file("debug.keystore")
-            storePassword = "porttube2025"
-            keyAlias = "porttube"
-            keyPassword = "porttube2025"
-        }
-    }
-
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -52,5 +42,5 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("com.github.bumptech.glide:glide:4.16.0")
-    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 }
