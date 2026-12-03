@@ -22,7 +22,7 @@ object AppErrorLog {
             val entry = "[$stamp] $source\n$message" + if (detail.isNotBlank()) "\n$detail" else ""
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val previous = prefs.getString(KEY, "").orEmpty()
-            val combined = (previous + if (previous.isEmpty()) "" else "\n\n" + entry)
+            val combined = if (previous.isEmpty()) entry else previous + "\n\n" + entry
             prefs.edit().putString(KEY, combined.takeLast(MAX_CHARS)).apply()
         } catch (_: Exception) {
             // Logging must never crash the app.
