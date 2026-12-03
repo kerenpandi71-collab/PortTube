@@ -130,6 +130,9 @@ class PlayerActivity : PipActivity() {
             var error: String? = null
             try {
                 val info = StreamInfo.getInfo(ServiceList.YouTube, url)
+                val playableRelatedItems = PlayableVideoFilter.filter(
+                    this@PlayerActivity, info.relatedItems, "Filter video terkait"
+                )
                 runOnUiThread {
                     titleView.text = info.name
                     currentUploaderUrl = info.uploaderUrl
@@ -152,7 +155,7 @@ class PlayerActivity : PipActivity() {
                             startActivity(intent)
                         }
                     }
-                    setupRelated(info.relatedItems)
+                    setupRelated(playableRelatedItems)
                     WatchHistory.save(this@PlayerActivity, url, info.name, resumePositionMs, 0L, info.thumbnails.maxByOrNull { it.height }?.url.orEmpty(), info.uploaderName)
                     setupPlayer(info)
                 }
