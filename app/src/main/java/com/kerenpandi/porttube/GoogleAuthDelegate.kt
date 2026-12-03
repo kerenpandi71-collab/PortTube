@@ -13,7 +13,7 @@ import com.google.android.gms.common.api.Scope
  * WAJIB dibuat sebagai property Activity (bukan lazy) supaya launcher
  * terdaftar sebelum activity RESUMED.
  */
-class GoogleAuthDelegate(activity: AppCompatActivity) {
+class GoogleAuthDelegate(private val activity: AppCompatActivity) {
 
     private var callback: ((String?) -> Unit)? = null
 
