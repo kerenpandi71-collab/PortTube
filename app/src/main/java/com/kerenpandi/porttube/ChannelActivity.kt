@@ -22,7 +22,7 @@ class ChannelActivity : AppCompatActivity() {
     private lateinit var errorView: TextView
     private lateinit var subscribeBtn: TextView
 
-    private val googleAuth by lazy { GoogleAuthDelegate(this) }
+    private val googleAuth = GoogleAuthDelegate(this)
     private var channelUrl: String? = null
     private var channelId: String? = null
     private var channelName: String = ""
