@@ -161,13 +161,24 @@ class MainActivity : AppCompatActivity() {
         }.toTypedArray()
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("Riwayat tontonan")
-            .setItems(labels) { _, index ->
+            .setItems(labels) { dialog, index ->
                 val entry = entries[index]
-                startActivity(Intent(this, PlayerActivity::class.java).apply {
-                    putExtra(PlayerActivity.EXTRA_URL, entry.url)
-                    putExtra(PlayerActivity.EXTRA_TITLE, entry.title)
-                    putExtra(PlayerActivity.EXTRA_RESUME_POSITION, entry.positionMs)
-                })
+                dialog.dismiss()
+                window.decorView.post {
+                    if (!isFinishing && !isDestroyed) {
+                        val launch = Intent(this@MainActivity, PlayerActivity::class.java).apply {
+                            putExtra(PlayerActivity.EXTRA_URL, entry.url)
+                            putExtra(PlayerActivity.EXTRA_TITLE, entry.title)
+                            putExtra(PlayerActivity.EXTRA_RESUME_POSITION, entry.positionMs)
+                            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        }
+                        try {
+                            startActivity(launch)
+                        } catch (_: RuntimeException) {
+                            android.widget.Toast.makeText(this@MainActivity, "Gagal membuka video. Coba lagi.", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
             }
             .setNeutralButton("Hapus riwayat") { _, _ ->
                 androidx.appcompat.app.AlertDialog.Builder(this)
