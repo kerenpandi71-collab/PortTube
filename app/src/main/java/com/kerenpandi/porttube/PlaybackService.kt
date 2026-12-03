@@ -24,7 +24,7 @@ class PlaybackService : MediaSessionService() {
         PlayerHolder.session()
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = mediaSession?.player
+        val player = PlayerHolder.current()
         if (player == null || !player.playWhenReady ||
             player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED
         ) {
