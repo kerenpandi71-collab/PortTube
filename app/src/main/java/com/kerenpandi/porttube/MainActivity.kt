@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
@@ -41,7 +42,9 @@ class MainActivity : AppCompatActivity() {
         errorView = findViewById(R.id.tv_error)
 
         adapter = VideoAdapter { item ->
-            if (item is ChannelInfoItem) {
+            if (item is PlaylistInfoItem) {
+                // playlist belum didukung, abaikan
+            } else if (item is ChannelInfoItem) {
                 val intent = Intent(this, ChannelActivity::class.java)
                 intent.putExtra(ChannelActivity.EXTRA_URL, item.url)
                 startActivity(intent)
@@ -79,10 +82,12 @@ class MainActivity : AppCompatActivity() {
 
         val tabTrending = findViewById<TextView>(R.id.tab_trending)
         val tabMusic = findViewById<TextView>(R.id.tab_music)
+        val tabSubs = findViewById<TextView>(R.id.tab_subs)
         val tabGaming = findViewById<TextView>(R.id.tab_gaming)
-        val tabs = listOf(tabTrending, tabMusic, tabGaming)
+        val tabs = listOf(tabTrending, tabMusic, tabSubs, tabGaming)
         tabTrending.setOnClickListener { markActive(tabs, tabTrending); setFeed("Trending", "trending") }
         tabMusic.setOnClickListener { markActive(tabs, tabMusic); setFeed("trending_music", "musik terbaru") }
+        tabSubs.setOnClickListener { markActive(tabs, tabSubs); loadSubscriptions() }
         tabGaming.setOnClickListener { markActive(tabs, tabGaming); setFeed("trending_gaming", "gaming terbaru") }
 
         markActive(tabs, tabTrending)
@@ -156,6 +161,43 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread { showItems(items) }
             } else {
                 runOnUiThread { showError("Gagal memuat: ${error ?: "tidak ada video"}") }
+            }
+        }
+    }
+
+    private fun loadSubscriptions() {
+        setLoading(true)
+        val channels = HashSet(
+            getSharedPreferences("porttube_subs", MODE_PRIVATE)
+                .getStringSet("channels", emptySet()) ?: emptySet()
+        )
+        executor.execute {
+            val merged = ArrayList<InfoItem>()
+            var error: String? = null
+            if (channels.isEmpty()) {
+                error = "Belum ada channel yang disubscribe.\nBuka video → tap nama channel → SUBSCRIBE"
+            } else {
+                for (url in channels) {
+                    try {
+                        val feed = ServiceList.YouTube.getFeedExtractor(url)
+                        if (feed != null) {
+                            feed.fetchPage()
+                            val items = feed.initialPage.items
+                            if (items.isNotEmpty()) merged.addAll(items.take(15))
+                        }
+                    } catch (_: Exception) {
+                        // satu channel gagal, lanjut yang lain
+                    }
+                }
+                if (merged.isEmpty()) error = "Gagal memuat video dari channel langganan"
+            }
+            kioskExtractor = null
+            searchQuery = null
+            nextPage = null
+            if (merged.isNotEmpty()) {
+                runOnUiThread { showItems(merged) }
+            } else {
+                runOnUiThread { showError(error ?: "Tidak ada video") }
             }
         }
     }

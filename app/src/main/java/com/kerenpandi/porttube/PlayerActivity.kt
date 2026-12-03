@@ -11,6 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -38,6 +39,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var progress: View
     private lateinit var errorView: TextView
     private var videoUrl: String? = null
+    private var playStateListener: Player.Listener? = null
     private val executor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,10 +75,10 @@ class PlayerActivity : AppCompatActivity() {
         titleView.text = intent.getStringExtra(EXTRA_TITLE) ?: ""
         videoUrl = url
         findViewById<View>(R.id.btn_comments).setOnClickListener {
-            val v = videoUrl
-            if (v != null) {
+            val canonical = videoUrl?.let { canonicalWatchUrl(it) } ?: videoUrl
+            if (canonical != null) {
                 val intent = Intent(this, CommentsActivity::class.java)
-                intent.putExtra(CommentsActivity.EXTRA_URL, v)
+                intent.putExtra(CommentsActivity.EXTRA_URL, canonical)
                 startActivity(intent)
             }
         }
@@ -116,13 +118,17 @@ class PlayerActivity : AppCompatActivity() {
     private fun setupPlayer(info: StreamInfo) {
         player = PlayerHolder.get(this)
         playerView.player = player
-        player?.addListener(object : Player.Listener {
+        // hapus listener lama supaya tidak menumpuk di player singleton
+        playStateListener?.let { player?.removeListener(it) }
+        val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
                     PlaybackService.stop(this@PlayerActivity)
                 }
             }
-        })
+        }
+        playStateListener = listener
+        player?.addListener(listener)
 
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
@@ -166,12 +172,27 @@ class PlayerActivity : AppCompatActivity() {
         PlaybackService.start(this, info.name)
     }
 
+    private fun canonicalWatchUrl(raw: String): String? {
+        val patterns = listOf(
+            Regex("[?&]v=([A-Za-z0-9_-]{11})"),
+            Regex("youtu\\.be/([A-Za-z0-9_-]{11})"),
+            Regex("/shorts/([A-Za-z0-9_-]{11})")
+        )
+        for (p in patterns) {
+            val m = p.find(raw)
+            if (m != null) return "https://www.youtube.com/watch?v=" + m.groupValues[1]
+        }
+        return null
+    }
+
     private fun setupRelated(items: List<InfoItem>) {
         val rv = findViewById<RecyclerView>(R.id.rv_related)
         if (rv.adapter == null) {
             rv.layoutManager = LinearLayoutManager(this)
             rv.adapter = VideoAdapter { item ->
-                if (item is ChannelInfoItem) {
+                if (item is PlaylistInfoItem) {
+                    // playlist belum didukung, abaikan
+                } else if (item is ChannelInfoItem) {
                     val intent = Intent(this, ChannelActivity::class.java)
                     intent.putExtra(ChannelActivity.EXTRA_URL, item.url)
                     startActivity(intent)
