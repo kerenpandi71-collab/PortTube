@@ -1,67 +1,51 @@
 package com.kerenpandi.porttube
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
-import android.os.IBinder
-import androidx.core.app.NotificationCompat
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
 
 /**
- * Foreground service agar proses tetap hidup saat video/audio diputar
- * di latar belakang (layar mati atau aplikasi keluar dari recents).
+ * MediaSessionService: notifikasi media otomatis (play/pause/next),
+ * kontrol di lockscreen, dan kartu media di panel QS.
  */
-class PlaybackService : Service() {
+@UnstableApi
+class PlaybackService : MediaSessionService() {
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    private var mediaSession: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
-        if (Build.VERSION.SDK_INT >= 26) {
-            val nm = getSystemService(NotificationManager::class.java)
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Pemutaran PortTube",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            nm.createNotificationChannel(channel)
+        val player: ExoPlayer = PlayerHolder.get(this)
+        mediaSession = MediaSession.Builder(this, player).build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+        mediaSession
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = mediaSession?.player
+        if (player == null || !player.playWhenReady ||
+            player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED
+        ) {
+            stopSelf()
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "PortTube"
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("PortTube")
-            .setContentText(title)
-            .setOngoing(true)
-            .setSilent(true)
-            .build()
-
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIF_ID, notification)
-        }
-        return START_NOT_STICKY
+    override fun onDestroy() {
+        mediaSession?.release()
+        mediaSession = null
+        super.onDestroy()
     }
 
     companion object {
-        const val CHANNEL_ID = "playback"
-        const val NOTIF_ID = 2001
-        const val EXTRA_TITLE = "title"
-
         fun start(context: Context, title: String) {
             val intent = Intent(context, PlaybackService::class.java)
-            intent.putExtra(EXTRA_TITLE, title)
-            if (Build.VERSION.SDK_INT >= 26) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            intent.putExtra("title", title)
+            context.startForegroundService(intent)
         }
 
         fun stop(context: Context) {
