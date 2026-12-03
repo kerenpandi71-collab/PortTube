@@ -28,7 +28,7 @@ class PlaybackService : MediaSessionService() {
             .setChannelName(R.string.media_playback_channel)
             .setNotificationId(FOREGROUND_NOTIFICATION_ID)
             .build()
-            .apply { setSmallIcon(R.mipmap.ic_launcher) }
+            .apply { setSmallIcon(R.drawable.ic_stat_porttube) }
         setMediaNotificationProvider(provider)
 
         startPlaybackForeground()
@@ -67,7 +67,7 @@ class PlaybackService : MediaSessionService() {
             Notification.Builder(this)
         }
         val notification = builder
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_porttube)
             .setContentTitle(title)
             .setContentText(artist)
             .setContentIntent(contentIntent)
