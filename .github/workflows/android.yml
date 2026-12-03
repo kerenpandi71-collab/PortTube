@@ -24,12 +24,6 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Print signing key SHA-1 (untuk OAuth Client ID Google)
-        run: |
-          echo "=== Salin SHA-1 di bawah ini ke OAuth Client ID (tipe Android) ==="
-          keytool -list -v -keystore app/debug.keystore -storepass porttube2025 -alias porttube 2>/dev/null | grep -E "SHA1:|SHA-1:" || true
-          echo "=== Package: com.kerenpandi.porttube ==="
-
       - name: Build debug APK
         if: hashFiles('app/build.gradle.kts') != ''
         run: gradle assembleDebug --stacktrace
