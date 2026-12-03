@@ -164,8 +164,8 @@ class MainActivity : AppCompatActivity() {
             // Build a broader local recommendation mix from several recent
             // watches instead of relying on only the newest video's related list.
             val recentHistory = try { WatchHistory.get(this).take(4) } catch (_: Exception) { emptyList() }
+            recentHistory.forEach { watchedUrls.add(it.url) }
             for (entry in recentHistory) {
-                watchedUrls.add(entry.url)
                 try {
                     val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(
                         ServiceList.YouTube, entry.url
