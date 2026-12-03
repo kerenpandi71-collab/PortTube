@@ -2,6 +2,7 @@ package com.kerenpandi.porttube
 
 import android.content.Intent
 import android.os.Bundle
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -146,7 +147,7 @@ class PlayerActivity : PipActivity() {
                         }
                     }
                     setupRelated(info.relatedItems)
-                    WatchHistory.save(this@PlayerActivity, url, info.name, resumePositionMs, 0L)
+                    WatchHistory.save(this@PlayerActivity, url, info.name, resumePositionMs, 0L, info.thumbnails.maxByOrNull { it.height }?.url.orEmpty(), info.uploaderName)
                     setupPlayer(info)
                 }
             } catch (e: Exception) {
@@ -184,6 +185,7 @@ class PlayerActivity : PipActivity() {
             .setTitle(info.name)
             .setDisplayTitle(info.name)
             .setArtist(info.uploaderName)
+            .setArtworkUri(info.thumbnails.maxByOrNull { it.height }?.url?.let { Uri.parse(it) })
             .build()
         val mediaItem: MediaItem
         val mediaSource: MediaSource
@@ -246,7 +248,9 @@ class PlayerActivity : PipActivity() {
         val url = videoUrl ?: return
         val position = if (active.playbackState == Player.STATE_ENDED) 0L else active.currentPosition
         WatchHistory.save(this, url, titleView.text?.toString().orEmpty(), position,
-            active.duration.takeIf { it > 0L } ?: 0L)
+            active.duration.takeIf { it > 0L } ?: 0L,
+            active.mediaMetadata.artworkUri?.toString().orEmpty(),
+            active.mediaMetadata.artist?.toString().orEmpty())
     }
 
     private fun likePrefs() = getSharedPreferences("porttube_likes", MODE_PRIVATE)
