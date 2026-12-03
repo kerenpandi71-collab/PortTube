@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import androidx.media3.common.MimeTypes
@@ -176,6 +177,13 @@ class PlayerActivity : PipActivity() {
                     PlaybackService.stop(this@PlayerActivity)
                 }
             }
+
+            override fun onPlayerError(error: PlaybackException) {
+                runOnUiThread {
+                    progress.visibility = View.GONE
+                    showError("Video gagal diputar (" + error.errorCodeName + "). Coba video lain atau muat ulang.")
+                }
+            }
         }
         playStateListener = listener
         player?.addListener(listener)
@@ -183,7 +191,10 @@ class PlayerActivity : PipActivity() {
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
             .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(mapOf("Origin" to "https://www.youtube.com"))
+            .setDefaultRequestProperties(mapOf(
+                "Origin" to "https://www.youtube.com",
+                "Referer" to "https://www.youtube.com/"
+            ))
         val dataSourceFactory = DefaultDataSource.Factory(this, httpFactory)
 
         val mediaMetadata = MediaMetadata.Builder()
@@ -195,7 +206,20 @@ class PlayerActivity : PipActivity() {
         val mediaItem: MediaItem
         val mediaSource: MediaSource
 
-        if (!info.hlsUrl.isNullOrEmpty()) {
+        // Prioritaskan stream progressive yang sudah membawa audio karena paling
+        // kompatibel dengan ExoPlayer. HLS/DASH dipakai sebagai fallback (mis. live).
+        val progressive = info.videoStreams
+            .filter { !it.isVideoOnly && !it.content.isNullOrEmpty() }
+            .maxByOrNull { it.height }
+
+        if (progressive != null) {
+            mediaItem = MediaItem.Builder()
+                .setUri(progressive.content)
+                .setMediaMetadata(mediaMetadata)
+                .build()
+            mediaSource = ProgressiveMediaSource.Factory(dataSourceFactory)
+                .createMediaSource(mediaItem)
+        } else if (!info.hlsUrl.isNullOrEmpty()) {
             mediaItem = MediaItem.Builder()
                 .setUri(info.hlsUrl)
                 .setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -210,20 +234,8 @@ class PlayerActivity : PipActivity() {
                 .build()
             mediaSource = DashMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
         } else {
-            val streams = info.videoStreams.filter { !it.content.isNullOrEmpty() }
-            val best = streams.filter { !it.isVideoOnly }.maxByOrNull { it.height }
-                ?: streams.maxByOrNull { it.height }
-                ?: info.audioStreams.firstOrNull { !it.content.isNullOrEmpty() }
-            if (best == null || best.content.isNullOrEmpty()) {
-                showError("Tidak ada stream video yang tersedia")
-                return
-            }
-            mediaItem = MediaItem.Builder()
-                .setUri(best.content)
-                .setMediaMetadata(mediaMetadata)
-                .build()
-            mediaSource = ProgressiveMediaSource.Factory(dataSourceFactory)
-                .createMediaSource(mediaItem)
+            showError("Tidak ada stream video yang kompatibel untuk diputar")
+            return
         }
 
         player?.setMediaSource(mediaSource)
