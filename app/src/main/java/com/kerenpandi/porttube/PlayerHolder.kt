@@ -41,6 +41,20 @@ object PlayerHolder {
         return created
     }
 
+    fun updateSessionActivity(context: Context, url: String, title: String) {
+        val appContext = context.applicationContext
+        val intent = Intent(appContext, PlayerActivity::class.java).apply {
+            putExtra(PlayerActivity.EXTRA_URL, url)
+            putExtra(PlayerActivity.EXTRA_TITLE, title)
+        }
+        PendingIntent.getActivity(
+            appContext,
+            4102,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
     fun current(): ExoPlayer? = player
     fun session(): MediaSession? = session
 
