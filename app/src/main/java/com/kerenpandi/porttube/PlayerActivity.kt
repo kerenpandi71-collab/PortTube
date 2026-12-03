@@ -355,12 +355,40 @@ class PlayerActivity : AppCompatActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         // keluar dari aplikasi saat video jalan -> masuk mode mini player (PiP)
-        if (Build.VERSION.SDK_INT >= 26 && player?.isPlaying == true) {
-            val params = PictureInPictureParams.Builder()
-                .setAspectRatio(Rational(16, 9))
-                .build()
-            enterPictureInPictureMode(params)
+        minimizeToPip()
+    }
+
+    // tekan back saat video jalan -> video jadi mini player melayang + pindah ke Beranda
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (Build.VERSION.SDK_INT >= 26 && player?.isPlaying == true && !isInPictureInPictureMode) {
+            minimizeToPip()
+            val home = Intent(this, MainActivity::class.java)
+            home.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            startActivity(home)
+            return
         }
+        super.onBackPressed()
+    }
+
+    private fun minimizeToPip() {
+        if (Build.VERSION.SDK_INT >= 26 && player?.isPlaying == true &&
+            packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ) {
+            try {
+                val params = PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build()
+                enterPictureInPictureMode(params)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        // sembunyikan kontrol saat mini player, tampilkan lagi saat fullscreen
+        playerView.useController = !isInPictureInPictureMode
     }
 
     companion object {
