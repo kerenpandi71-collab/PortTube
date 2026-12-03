@@ -23,22 +23,43 @@ open class PipActivity : AppCompatActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        // Covers the Home gesture/button path; Android keeps this Activity in a movable PiP window.
+        // Home gesture/button: keep the video in a movable system PiP window.
         enterVideoPip()
     }
 
-    private fun enterVideoPip() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || isInPictureInPictureMode) return
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (enterVideoPip()) {
+            val home = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            startActivity(home)
+            return
+        }
+        super.onBackPressed()
+    }
+
+    private fun enterVideoPip(): Boolean {
+        val activePlayer = PlayerHolder.current()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            isInPictureInPictureMode ||
+            !packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE) ||
+            activePlayer?.playWhenReady != true ||
+            activePlayer.playbackState == androidx.media3.common.Player.STATE_IDLE ||
+            activePlayer.playbackState == androidx.media3.common.Player.STATE_ENDED
+        ) return false
         try {
             val params = PictureInPictureParams.Builder()
                 .setAspectRatio(Rational(16, 9))
                 .build()
             enterPictureInPictureMode(params)
+            return true
         } catch (_: IllegalStateException) {
             // PiP may be disabled by system settings or device policy.
         } catch (_: IllegalArgumentException) {
             // Ignore invalid aspect ratio/window state; normal playback remains available.
         }
+        return false
     }
 
     override fun onPictureInPictureModeChanged(
