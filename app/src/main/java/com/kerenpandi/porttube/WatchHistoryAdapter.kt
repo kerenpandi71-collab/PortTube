@@ -10,11 +10,11 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 
 class WatchHistoryAdapter(
-    private val entries: List<WatchHistoryEntry>,
+    private var entries: List<WatchHistoryEntry>,
     private val onClick: (WatchHistoryEntry) -> Unit
 ) : RecyclerView.Adapter<WatchHistoryAdapter.Holder>() {
 
-    class Holder(view: View) : RecyclerView.ViewHolder(view) {
+    fun submitEntries(newEntries: List<WatchHistoryEntry>) {\n        entries = newEntries\n        notifyDataSetChanged()\n    }\n\n    class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val thumbnail: ImageView = view.findViewById(R.id.history_thumb)
         val title: TextView = view.findViewById(R.id.history_title)
         val channel: TextView = view.findViewById(R.id.history_channel)
