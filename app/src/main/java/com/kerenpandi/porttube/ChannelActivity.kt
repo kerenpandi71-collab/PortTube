@@ -23,7 +23,7 @@ class ChannelActivity : AppCompatActivity() {
     private lateinit var subscribeBtn: TextView
 
     private var channelUrl: String? = null
-    private var tabExtractor: ChannelTabExtractor<InfoItem>? = null
+    private var tabExtractor: ChannelTabExtractor? = null
     private var nextPage: Page? = null
     @Volatile private var loadingMore = false
     private val executor = Executors.newSingleThreadExecutor()
@@ -86,7 +86,7 @@ class ChannelActivity : AppCompatActivity() {
                 val videosTab = info.tabs.firstOrNull { it.contentFilters.contains("videos") }
                 if (videosTab != null) {
                     val ext = ServiceList.YouTube.getChannelTabExtractor(videosTab)
-                        as ChannelTabExtractor<InfoItem>
+                        as ChannelTabExtractor
                     ext.fetchPage()
                     val page = ext.initialPage
                     if (page.items.isNotEmpty()) {
@@ -101,7 +101,7 @@ class ChannelActivity : AppCompatActivity() {
                     val feed = ServiceList.YouTube.getFeedExtractor(url)
                     if (feed != null) {
                         feed.fetchPage()
-                        val feedItems = feed.items
+                        val feedItems = feed.initialPage.items
                         if (feedItems.isNotEmpty()) items = feedItems
                     }
                 }

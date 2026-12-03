@@ -6,7 +6,6 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
@@ -20,7 +19,7 @@ class CommentsActivity : AppCompatActivity() {
     private lateinit var rv: RecyclerView
     private lateinit var progress: View
     private lateinit var errorView: TextView
-    private var commentsExtractor: CommentsExtractor<CommentsInfoItem>? = null
+    private var commentsExtractor: CommentsExtractor? = null
     private var nextPage: Page? = null
     @Volatile private var loadingMore = false
     private val executor = Executors.newSingleThreadExecutor()
@@ -63,7 +62,7 @@ class CommentsActivity : AppCompatActivity() {
             try {
                 val linkHandler = ServiceList.YouTube.commentsLHFactory.fromUrl(videoUrl)
                 val ext = ServiceList.YouTube.getCommentsExtractor(linkHandler)
-                    as CommentsExtractor<CommentsInfoItem>
+                    as CommentsExtractor
                 ext.fetchPage()
                 val page = ext.initialPage
                 commentsExtractor = ext
