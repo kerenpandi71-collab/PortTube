@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.util.Rational
 import android.view.View
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -40,8 +41,15 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var errorView: TextView
     private var videoUrl: String? = null
     private var currentUploaderUrl: String? = null
+    private var currentVideoId: String = ""
     private var playStateListener: Player.Listener? = null
     private val executor = Executors.newSingleThreadExecutor()
+
+    private lateinit var btnLike: TextView
+    private lateinit var btnSubscribe: TextView
+
+    // WAJIB property (bukan lazy) supaya activity-result launcher terdaftar sebelum RESUMED
+    private val googleAuth = GoogleAuthDelegate(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +60,13 @@ class PlayerActivity : AppCompatActivity() {
         metaView = findViewById(R.id.tv_player_meta)
         progress = findViewById(R.id.player_progress)
         errorView = findViewById(R.id.tv_player_error)
+
+        btnLike = findViewById(R.id.btn_like)
+        btnSubscribe = findViewById(R.id.btn_subscribe)
+        btnLike.setOnClickListener { onLikeClicked() }
+        findViewById<TextView>(R.id.btn_share).setOnClickListener { onShareClicked() }
+        btnSubscribe.setOnClickListener { toggleSubscribe() }
+        findViewById<TextView>(R.id.btn_channel).setOnClickListener { openChannel() }
 
         handleIntent(intent)
     }
@@ -97,6 +112,9 @@ class PlayerActivity : AppCompatActivity() {
                 runOnUiThread {
                     titleView.text = info.name
                     currentUploaderUrl = info.uploaderUrl
+                    currentVideoId = videoIdOf(url)
+                    refreshLikeUi()
+                    refreshSubscribeUi()
                     val views = if (info.viewCount > 0) VideoAdapter.formatViews(info.viewCount) + " ditonton" else ""
                     metaView.text = listOfNotNull(info.uploaderName, views.ifEmpty { null })
                         .joinToString(" · ")
@@ -174,6 +192,115 @@ class PlayerActivity : AppCompatActivity() {
         progress.visibility = View.GONE
         PlaybackService.start(this, info.name)
     }
+
+    // ===== aksi ala YouTube: like / share / subscribe / channel =====
+
+    private fun videoIdOf(url: String): String {
+        val patterns = listOf("[?&]v=([\\w-]{11})", "youtu\\.be/([\\w-]{11})", "/shorts/([\\w-]{11})")
+        for (p in patterns) {
+            val m = Regex(p).find(url)
+            if (m != null) return m.groupValues[1]
+        }
+        return ""
+    }
+
+    private fun likePrefs() = getSharedPreferences("porttube_likes", MODE_PRIVATE)
+
+    private fun isLiked(): Boolean {
+        if (currentVideoId.isEmpty()) return false
+        return likePrefs().getStringSet("videos", emptySet())?.contains(currentVideoId) == true
+    }
+
+    private fun refreshLikeUi() {
+        btnLike.text = if (isLiked()) "\ud83d\udc4d Disukai" else "\ud83d\udc4d Like"
+    }
+
+    private fun onLikeClicked() {
+        if (isLiked()) {
+            toast("Video ini sudah kamu sukai")
+            return
+        }
+        toast("Minta izin login Google...")
+        googleAuth.requestToken { token ->
+            if (token == null) {
+                toast("Login dibatalkan atau gagal")
+                return@requestToken
+            }
+            val vid = currentVideoId
+            executor.execute {
+                val err = YouTubeActions.likeVideo(token, vid)
+                runOnUiThread {
+                    if (err == null) {
+                        val set = HashSet(likePrefs().getStringSet("videos", emptySet()) ?: emptySet())
+                        set.add(vid)
+                        likePrefs().edit().putStringSet("videos", set).apply()
+                        refreshLikeUi()
+                        toast("Terima kasih sudah like \u2705")
+                    } else {
+                        toast(err)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun onShareClicked() {
+        val url = videoUrl ?: return
+        val send = Intent(Intent.ACTION_SEND)
+        send.type = "text/plain"
+        send.putExtra(Intent.EXTRA_TEXT, url)
+        startActivity(Intent.createChooser(send, "Bagikan video"))
+    }
+
+    private fun subscribePrefs() = getSharedPreferences("porttube_subs", MODE_PRIVATE)
+
+    private fun isSubscribedHere(): Boolean {
+        val up = currentUploaderUrl ?: return false
+        return subscribePrefs().getStringSet("channels", emptySet())?.contains(up) == true
+    }
+
+    private fun refreshSubscribeUi() {
+        if (isSubscribedHere()) {
+            btnSubscribe.text = "\u2713 DISUBSCRIBE"
+            btnSubscribe.setBackgroundResource(R.drawable.bg_btn_dark)
+            btnSubscribe.setTextColor(getColor(R.color.text_primary))
+        } else {
+            btnSubscribe.text = "SUBSCRIBE"
+            btnSubscribe.setBackgroundResource(R.drawable.bg_btn_red)
+            btnSubscribe.setTextColor(getColor(android.R.color.white))
+        }
+    }
+
+    private fun toggleSubscribe() {
+        val up = currentUploaderUrl
+        if (up.isNullOrEmpty()) {
+            toast("Channel belum termuat, coba lagi sebentar")
+            return
+        }
+        val set = HashSet(subscribePrefs().getStringSet("channels", emptySet()) ?: emptySet())
+        if (set.contains(up)) {
+            set.remove(up)
+            toast("Berhenti mengikuti channel")
+        } else {
+            set.add(up)
+            toast("Subscribe \u2705 Lihat tab Langganan")
+        }
+        subscribePrefs().edit().putStringSet("channels", set).apply()
+        refreshSubscribeUi()
+    }
+
+    private fun openChannel() {
+        val up = currentUploaderUrl
+        if (up.isNullOrEmpty()) {
+            toast("Channel belum termuat, coba lagi sebentar")
+            return
+        }
+        val intent = Intent(this, ChannelActivity::class.java)
+        intent.putExtra(ChannelActivity.EXTRA_URL, up)
+        startActivity(intent)
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
     private fun canonicalWatchUrl(raw: String): String? {
         val patterns = listOf(
