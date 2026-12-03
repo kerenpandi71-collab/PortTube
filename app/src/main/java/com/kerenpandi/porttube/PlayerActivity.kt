@@ -157,7 +157,10 @@ class PlayerActivity : PipActivity() {
         playStateListener?.let { player?.removeListener(it) }
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                if (playbackState == Player.STATE_ENDED) {
+                    saveCurrentHistory()
+                    PlaybackService.stop(this@PlayerActivity)
+                } else if (playbackState == Player.STATE_IDLE) {
                     PlaybackService.stop(this@PlayerActivity)
                 }
             }
