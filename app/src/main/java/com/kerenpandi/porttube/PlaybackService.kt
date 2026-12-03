@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
 /**
