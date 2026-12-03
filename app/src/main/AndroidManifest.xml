@@ -53,6 +53,8 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+        <activity android:name=".HistoryActivity" android:exported="false" />
+
         <activity
             android:name=".ChannelActivity"
             android:exported="false" />
