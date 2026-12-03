@@ -9,6 +9,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.media3.ui.PlayerView
+import androidx.media3.common.Player
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
@@ -32,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     private var searchQuery: String? = null
     private var nextPage: Page? = null
     @Volatile private var loadingMore = false
+    private var refreshRecommendationsOnResume = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +52,7 @@ class MainActivity : AppCompatActivity() {
                 intent.putExtra(ChannelActivity.EXTRA_URL, item.url)
                 startActivity(intent)
             } else {
+                refreshRecommendationsOnResume = true
                 val intent = Intent(this, PlayerActivity::class.java)
                 intent.putExtra(PlayerActivity.EXTRA_URL, item.url)
                 intent.putExtra(PlayerActivity.EXTRA_TITLE, item.name)
@@ -67,6 +71,8 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        findViewById<TextView>(R.id.btn_history).setOnClickListener { showWatchHistory() }
+
         val input = findViewById<EditText>(R.id.search_input)
         findViewById<TextView>(R.id.btn_search).setOnClickListener {
             doSearch(input.text.toString().trim())
@@ -81,19 +87,123 @@ class MainActivity : AppCompatActivity() {
         }
 
         val tabTrending = findViewById<TextView>(R.id.tab_trending)
+        val tabRecommended = findViewById<TextView>(R.id.tab_recommended)
         val tabMusic = findViewById<TextView>(R.id.tab_music)
         val tabSubs = findViewById<TextView>(R.id.tab_subs)
         val tabGaming = findViewById<TextView>(R.id.tab_gaming)
-        val tabs = listOf(tabTrending, tabMusic, tabSubs, tabGaming)
+        val tabs = listOf(tabRecommended, tabTrending, tabMusic, tabSubs, tabGaming)
+        tabRecommended.setOnClickListener { markActive(tabs, tabRecommended); loadRecommendedFeed() }
         tabTrending.setOnClickListener { markActive(tabs, tabTrending); setFeed("Trending", "trending") }
         tabMusic.setOnClickListener { markActive(tabs, tabMusic); setFeed("trending_music", "musik terbaru") }
         tabSubs.setOnClickListener { markActive(tabs, tabSubs); loadSubscriptions() }
         tabGaming.setOnClickListener { markActive(tabs, tabGaming); setFeed("trending_gaming", "gaming terbaru") }
 
-        markActive(tabs, tabTrending)
-        setFeed("Trending", "trending")
+        markActive(tabs, tabRecommended)
+        loadRecommendedFeed()
     }
 
+
+    override fun onResume() {
+        super.onResume()
+        if (refreshRecommendationsOnResume) {
+            refreshRecommendationsOnResume = false
+            loadRecommendedFeed()
+        }
+        val prefs = getSharedPreferences("porttube_player", MODE_PRIVATE)
+        val container = findViewById<View>(R.id.mini_player_container)
+        val miniView = findViewById<PlayerView>(R.id.mini_player_view)
+        val visible = prefs.getBoolean("mini_player_visible", false)
+        val activePlayer = PlayerHolder.current()
+        if (visible && activePlayer != null &&
+            activePlayer.playbackState != Player.STATE_IDLE &&
+            activePlayer.playbackState != Player.STATE_ENDED
+        ) {
+            container.visibility = View.VISIBLE
+            miniView.player = activePlayer
+            findViewById<TextView>(R.id.mini_player_title).text =
+                prefs.getString("video_title", "Sedang diputar")
+            findViewById<TextView>(R.id.mini_player_expand).setOnClickListener {
+                val url = prefs.getString("video_url", null) ?: return@setOnClickListener
+                val title = prefs.getString("video_title", "")
+                prefs.edit().putBoolean("mini_player_visible", false).apply()
+                miniView.player = null
+                startActivity(Intent(this, PlayerActivity::class.java).apply {
+                    putExtra(PlayerActivity.EXTRA_URL, url)
+                    putExtra(PlayerActivity.EXTRA_TITLE, title)
+                })
+            }
+            findViewById<TextView>(R.id.mini_player_close).setOnClickListener {
+                prefs.edit().putBoolean("mini_player_visible", false).apply()
+                miniView.player = null
+                activePlayer.stop()
+                PlaybackService.stop(this)
+                container.visibility = View.GONE
+            }
+        } else {
+            container.visibility = View.GONE
+            miniView.player = null
+            if (visible) prefs.edit().putBoolean("mini_player_visible", false).apply()
+        }
+    }
+
+    private fun showWatchHistory() {
+        refreshRecommendationsOnResume = true
+        startActivity(Intent(this, HistoryActivity::class.java))
+    }
+
+    private fun loadRecommendedFeed() {
+        setLoading(true)
+        executor.execute {
+            val merged = LinkedHashMap<String, InfoItem>()
+            var trendExtractor: KioskExtractor<InfoItem>? = null
+            var trendNextPage: Page? = null
+            var error: String? = null
+
+            // Build a broader local recommendation mix from several recent
+            // watches instead of relying on only the newest video's related list.
+            val recentHistory = try { WatchHistory.get(this).take(4) } catch (_: Exception) { emptyList() }
+            for (entry in recentHistory) {
+                try {
+                    val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(
+                        ServiceList.YouTube, entry.url
+                    )
+                    info.relatedItems
+                        .filter { it !is ChannelInfoItem && it !is PlaylistInfoItem }
+                        .forEach { item -> merged.putIfAbsent(item.url, item) }
+                } catch (e: Exception) {
+                    error = e.message ?: error
+                }
+            }
+
+            // Add current YouTube trending videos to keep the home feed varied
+            // when local watch history is short or related results are sparse.
+            try {
+                val ext = fetchKioskExtractor("Trending")
+                ext.fetchPage()
+                val page = ext.initialPage
+                trendExtractor = ext
+                trendNextPage = page.nextPage
+                page.items
+                    .filter { it !is ChannelInfoItem && it !is PlaylistInfoItem }
+                    .forEach { item -> merged.putIfAbsent(item.url, item) }
+            } catch (e: Exception) {
+                error = e.message ?: error
+            }
+
+            val items = merged.values.toList()
+            kioskExtractor = trendExtractor
+            searchQuery = null
+            nextPage = trendNextPage
+
+            if (items.isNotEmpty()) {
+                runOnUiThread { showItems(items) }
+            } else {
+                runOnUiThread {
+                    showError("Beranda belum bisa dimuat. Periksa koneksi internet atau coba lagi. " + (error ?: ""))
+                }
+            }
+        }
+    }
     private fun markActive(tabs: List<TextView>, active: TextView) {
         for (t in tabs) {
             if (t == active) {

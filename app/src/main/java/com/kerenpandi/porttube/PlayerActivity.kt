@@ -2,11 +2,14 @@ package com.kerenpandi.porttube
 
 import android.content.Intent
 import android.os.Bundle
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
@@ -28,7 +31,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.util.concurrent.Executors
 
 @UnstableApi
-class PlayerActivity : AppCompatActivity() {
+class PlayerActivity : PipActivity() {
 
     private var player: ExoPlayer? = null
     private lateinit var playerView: PlayerView
@@ -41,6 +44,14 @@ class PlayerActivity : AppCompatActivity() {
     private var currentVideoId: String = ""
     private var playStateListener: Player.Listener? = null
     private val executor = Executors.newSingleThreadExecutor()
+    private val historyHandler = Handler(Looper.getMainLooper())
+    private var resumePositionMs: Long = 0L
+    private val historySaver = object : Runnable {
+        override fun run() {
+            saveCurrentHistory()
+            historyHandler.postDelayed(this, 5000L)
+        }
+    }
 
     private lateinit var btnLike: TextView
     private lateinit var btnSubscribe: TextView
@@ -51,6 +62,11 @@ class PlayerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_player)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4103)
+        }
 
         playerView = findViewById(R.id.player_view)
         titleView = findViewById(R.id.tv_player_title)
@@ -86,7 +102,14 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         titleView.text = intent.getStringExtra(EXTRA_TITLE) ?: ""
+        resumePositionMs = intent.getLongExtra(EXTRA_RESUME_POSITION, 0L).coerceAtLeast(0L)
         videoUrl = url
+        getSharedPreferences("porttube_player", MODE_PRIVATE).edit()
+            .putString("video_url", url)
+            .putString("video_title", titleView.text.toString())
+            .putBoolean("mini_player_visible", false)
+            .apply()
+        PlayerHolder.updateSessionActivity(this, url, titleView.text.toString())
         findViewById<View>(R.id.btn_comments).setOnClickListener {
             val canonical = videoUrl?.let { canonicalWatchUrl(it) } ?: videoUrl
             if (canonical != null) {
@@ -109,6 +132,11 @@ class PlayerActivity : AppCompatActivity() {
                 runOnUiThread {
                     titleView.text = info.name
                     currentUploaderUrl = info.uploaderUrl
+                    getSharedPreferences("porttube_player", MODE_PRIVATE).edit()
+                        .putString("video_title", info.name)
+                        .putString("video_artist", info.uploaderName)
+                        .putString("video_thumbnail", info.thumbnails.maxByOrNull { it.height }?.url.orEmpty())
+                        .apply()
                     currentVideoId = videoIdOf(url)
                     refreshLikeUi()
                     refreshSubscribeUi()
@@ -124,6 +152,7 @@ class PlayerActivity : AppCompatActivity() {
                         }
                     }
                     setupRelated(info.relatedItems)
+                    WatchHistory.save(this@PlayerActivity, url, info.name, resumePositionMs, 0L, info.thumbnails.maxByOrNull { it.height }?.url.orEmpty(), info.uploaderName)
                     setupPlayer(info)
                 }
             } catch (e: Exception) {
@@ -140,7 +169,10 @@ class PlayerActivity : AppCompatActivity() {
         playStateListener?.let { player?.removeListener(it) }
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                if (playbackState == Player.STATE_ENDED) {
+                    saveCurrentHistory()
+                    PlaybackService.stop(this@PlayerActivity)
+                } else if (playbackState == Player.STATE_IDLE) {
                     PlaybackService.stop(this@PlayerActivity)
                 }
             }
@@ -154,6 +186,12 @@ class PlayerActivity : AppCompatActivity() {
             .setDefaultRequestProperties(mapOf("Origin" to "https://www.youtube.com"))
         val dataSourceFactory = DefaultDataSource.Factory(this, httpFactory)
 
+        val mediaMetadata = MediaMetadata.Builder()
+            .setTitle(info.name)
+            .setDisplayTitle(info.name)
+            .setArtist(info.uploaderName)
+            .setArtworkUri(info.thumbnails.maxByOrNull { it.height }?.url?.let { Uri.parse(it) })
+            .build()
         val mediaItem: MediaItem
         val mediaSource: MediaSource
 
@@ -161,12 +199,14 @@ class PlayerActivity : AppCompatActivity() {
             mediaItem = MediaItem.Builder()
                 .setUri(info.hlsUrl)
                 .setMimeType(MimeTypes.APPLICATION_M3U8)
+                .setMediaMetadata(mediaMetadata)
                 .build()
             mediaSource = HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
         } else if (!info.dashMpdUrl.isNullOrEmpty()) {
             mediaItem = MediaItem.Builder()
                 .setUri(info.dashMpdUrl)
                 .setMimeType(MimeTypes.APPLICATION_MPD)
+                .setMediaMetadata(mediaMetadata)
                 .build()
             mediaSource = DashMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
         } else {
@@ -178,15 +218,22 @@ class PlayerActivity : AppCompatActivity() {
                 showError("Tidak ada stream video yang tersedia")
                 return
             }
-            mediaItem = MediaItem.fromUri(best.content)
+            mediaItem = MediaItem.Builder()
+                .setUri(best.content)
+                .setMediaMetadata(mediaMetadata)
+                .build()
             mediaSource = ProgressiveMediaSource.Factory(dataSourceFactory)
                 .createMediaSource(mediaItem)
         }
 
         player?.setMediaSource(mediaSource)
         player?.prepare()
+        if (resumePositionMs > 0L) player?.seekTo(resumePositionMs)
         player?.playWhenReady = true
         progress.visibility = View.GONE
+        saveCurrentHistory()
+        historyHandler.removeCallbacks(historySaver)
+        historyHandler.postDelayed(historySaver, 5000L)
         PlaybackService.start(this, info.name)
     }
 
@@ -199,6 +246,16 @@ class PlayerActivity : AppCompatActivity() {
             if (m != null) return m.groupValues[1]
         }
         return ""
+    }
+
+    private fun saveCurrentHistory() {
+        val active = player ?: return
+        val url = videoUrl ?: return
+        val position = if (active.playbackState == Player.STATE_ENDED) 0L else active.currentPosition
+        WatchHistory.save(this, url, titleView.text?.toString().orEmpty(), position,
+            active.duration.takeIf { it > 0L } ?: 0L,
+            active.mediaMetadata.artworkUri?.toString().orEmpty(),
+            active.mediaMetadata.artist?.toString().orEmpty())
     }
 
     private fun likePrefs() = getSharedPreferences("porttube_likes", MODE_PRIVATE)
@@ -340,10 +397,18 @@ class PlayerActivity : AppCompatActivity() {
         errorView.text = message
     }
 
+    override fun onStop() {
+        saveCurrentHistory()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        historyHandler.removeCallbacks(historySaver)
         super.onDestroy()
         playerView.player = null
-        if (isFinishing) {
+        val miniPlayerVisible = getSharedPreferences("porttube_player", MODE_PRIVATE)
+            .getBoolean("mini_player_visible", false)
+        if (isFinishing && !miniPlayerVisible) {
             player?.stop()
             PlaybackService.stop(this)
         }
@@ -352,5 +417,6 @@ class PlayerActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_URL = "extra_url"
         const val EXTRA_TITLE = "extra_title"
+        const val EXTRA_RESUME_POSITION = "extra_resume_position"
     }
 }

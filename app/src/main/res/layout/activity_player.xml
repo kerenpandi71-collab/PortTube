@@ -19,6 +19,26 @@
         app:resize_mode="fit" />
 
     <TextView
+        android:id="@+id/btn_minimize"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_margin="12dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:background="@drawable/bg_btn_dark"
+        android:elevation="8dp"
+        android:text="▣ Minimize"
+        android:textColor="@color/text_primary"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:onClick="minimizeToPip"
+        app:layout_constraintTop_toTopOf="@id/player_view"
+        app:layout_constraintEnd_toEndOf="@id/player_view" />
+
+
+    <TextView
         android:id="@+id/tv_player_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

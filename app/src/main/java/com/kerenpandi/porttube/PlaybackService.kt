@@ -1,58 +1,93 @@
 package com.kerenpandi.porttube
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
-import androidx.core.app.NotificationCompat
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
-/**
- * MediaSessionService: notifikasi media otomatis (play/pause/next),
- * kontrol di lockscreen, dan kartu media di panel QS.
- */
 @UnstableApi
 class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        // pastikan player + MediaSession sudah ada (dibuat sekali di PlayerHolder)
+        // MUST enter foreground before creating ExoPlayer/MediaSession or doing
+        // any other potentially slow initialization. Android's FGS deadline
+        // starts as soon as startForegroundService() is requested.
+        startPlaybackForeground()
+
+        // Initialize Media3 only after the bootstrap foreground notification
+        // has been posted. Media3 can then replace it using the same ID.
         PlayerHolder.get(this)
-        // WAJIB: masuk foreground segera, kalau tidak -> crash
-        // ForegroundServiceDidNotStartInTimeException
-        startForegroundNow()
+        val provider = DefaultMediaNotificationProvider.Builder(this)
+            .setChannelId(CHANNEL_ID)
+            .setChannelName(R.string.media_playback_channel)
+            .setNotificationId(FOREGROUND_NOTIFICATION_ID)
+            .build()
+            .apply { setSmallIcon(R.drawable.ic_stat_porttube) }
+        setMediaNotificationProvider(provider)
     }
 
-    private fun startForegroundNow() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            val nm = getSystemService(NotificationManager::class.java)
-            if (nm.getNotificationChannel(LEGACY_CHANNEL_ID) == null) {
-                nm.createNotificationChannel(
-                    NotificationChannel(
-                        LEGACY_CHANNEL_ID,
-                        "PortTube",
-                        NotificationManager.IMPORTANCE_LOW
-                    )
-                )
+    private fun startPlaybackForeground() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.media_playback_channel),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Kontrol pemutaran PortTube"
+                setShowBadge(false)
             }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
-        val notification = NotificationCompat.Builder(this, LEGACY_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("PortTube")
-            .setContentText("Memutar video")
+
+        val prefs = getSharedPreferences("porttube_player", Context.MODE_PRIVATE)
+        val title = prefs.getString("video_title", "PortTube") ?: "PortTube"
+        val artist = prefs.getString("video_artist", "Menyiapkan pemutar media") ?: "Menyiapkan pemutar media"
+        val openIntent = Intent(this, PlayerActivity::class.java).apply {
+            prefs.getString("video_url", null)?.let { putExtra(PlayerActivity.EXTRA_URL, it) }
+            putExtra(PlayerActivity.EXTRA_TITLE, title)
+        }
+        val contentIntent = PendingIntent.getActivity(
+            this,
+            4102,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        val notification = builder
+            .setSmallIcon(R.drawable.ic_stat_porttube)
+            .setContentTitle(title)
+            .setContentText(artist)
+            .setContentIntent(contentIntent)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
-            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setStyle(Notification.MediaStyle().setMediaSession(PlayerHolder.session()?.platformToken))
             .build()
 
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                FOREGROUND_NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            )
         } else {
-            startForeground(NOTIF_ID, notification)
+            startForeground(FOREGROUND_NOTIFICATION_ID, notification)
         }
     }
 
@@ -63,24 +98,20 @@ class PlaybackService : MediaSessionService() {
         val player = PlayerHolder.current()
         if (player == null || !player.playWhenReady ||
             player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED
-        ) {
-            stopSelf()
-        }
-    }
-
-    override fun onDestroy() {
-        // session dimiliki PlayerHolder, jangan di-release di sini
-        super.onDestroy()
+        ) stopSelf()
     }
 
     companion object {
-        const val NOTIF_ID = 2001
-        const val LEGACY_CHANNEL_ID = "playback_legacy"
+        private const val CHANNEL_ID = "porttube_playback"
+        private const val FOREGROUND_NOTIFICATION_ID = 1001
 
         fun start(context: Context, title: String) {
             val intent = Intent(context, PlaybackService::class.java)
-            intent.putExtra("title", title)
-            context.startForegroundService(intent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
         }
 
         fun stop(context: Context) {
