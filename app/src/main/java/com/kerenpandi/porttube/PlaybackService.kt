@@ -10,75 +10,74 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
-/**
- * Keeps playback alive and exposes the Media3 session to Android system controls.
- *
- * A small foreground notification is posted synchronously in onCreate. This
- * satisfies Android's startForegroundService deadline; Media3 can then publish
- * its richer playback notification using the same notification ID.
- */
 @UnstableApi
 class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-
-        // Create the shared player/session first so the foreground notification
-        // can carry the real MediaSession token.
         PlayerHolder.get(this)
+
+        // Media3 provider renders the real playback notification, including
+        // media actions and artwork supplied by MediaMetadata.
+        val provider = DefaultMediaNotificationProvider.Builder(this)
+            .setChannelId(CHANNEL_ID)
+            .setChannelName(R.string.media_playback_channel)
+            .setNotificationId(FOREGROUND_NOTIFICATION_ID)
+            .build()
+            .apply { setSmallIcon(R.mipmap.ic_launcher) }
+        setMediaNotificationProvider(provider)
+
         startPlaybackForeground()
     }
 
     private fun startPlaybackForeground() {
-        val channelId = "porttube_playback"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                channelId,
-                "Pemutaran media",
+                CHANNEL_ID,
+                getString(R.string.media_playback_channel),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Kontrol pemutaran PortTube"
                 setShowBadge(false)
             }
-            getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(channel)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
 
-        val openIntent = Intent(this, PlayerActivity::class.java)
+        val prefs = getSharedPreferences("porttube_player", Context.MODE_PRIVATE)
+        val title = prefs.getString("video_title", "PortTube") ?: "PortTube"
+        val artist = prefs.getString("video_artist", "Menyiapkan pemutar media") ?: "Menyiapkan pemutar media"
+        val openIntent = Intent(this, PlayerActivity::class.java).apply {
+            prefs.getString("video_url", null)?.let { putExtra(PlayerActivity.EXTRA_URL, it) }
+            putExtra(PlayerActivity.EXTRA_TITLE, title)
+        }
         val contentIntent = PendingIntent.getActivity(
             this,
             4102,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, channelId)
+            Notification.Builder(this, CHANNEL_ID)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-
         val notification = builder
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("PortTube")
-            .setContentText("Menyiapkan pemutar media…")
+            .setContentTitle(title)
+            .setContentText(artist)
             .setContentIntent(contentIntent)
             .setCategory(Notification.CATEGORY_TRANSPORT)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setStyle(
-                Notification.MediaStyle()
-                    .setMediaSession(PlayerHolder.session()?.platformToken)
-            )
+            .setStyle(Notification.MediaStyle().setMediaSession(PlayerHolder.session()?.platformToken))
             .build()
 
-        // Media3's default MediaSessionService notification uses ID 1000 too,
-        // so its playback notification can replace this bootstrap notification.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 FOREGROUND_NOTIFICATION_ID,
@@ -97,17 +96,12 @@ class PlaybackService : MediaSessionService() {
         val player = PlayerHolder.current()
         if (player == null || !player.playWhenReady ||
             player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED
-        ) {
-            stopSelf()
-        }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
+        ) stopSelf()
     }
 
     companion object {
-        private const val FOREGROUND_NOTIFICATION_ID = 1000
+        private const val CHANNEL_ID = "porttube_playback"
+        private const val FOREGROUND_NOTIFICATION_ID = 1001
 
         fun start(context: Context, title: String) {
             val intent = Intent(context, PlaybackService::class.java)
