@@ -172,8 +172,8 @@ class ChannelActivity : AppCompatActivity() {
                 android.widget.Toast.makeText(this, "Login Google dibatalkan atau gagal", android.widget.Toast.LENGTH_LONG).show()
                 return@requestToken
             }
-            val remove = isSubscribed(url)
             executor.execute {
+                val remove = YouTubeActions.isChannelSubscribed(token, id)
                 val error = if (remove) YouTubeActions.unsubscribeChannel(token, id)
                     else YouTubeActions.subscribeChannel(token, id)
                 runOnUiThread {
