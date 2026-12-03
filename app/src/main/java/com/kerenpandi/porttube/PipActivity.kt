@@ -8,6 +8,7 @@ import android.util.Rational
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.ui.PlayerView
 import java.util.IdentityHashMap
 
 /**
@@ -68,6 +69,7 @@ open class PipActivity : AppCompatActivity() {
         newConfig: Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        findViewById<PlayerView>(R.id.player_view)?.useController = !isInPictureInPictureMode
         val content = findViewById<ViewGroup>(android.R.id.content) ?: return
         val root = content.getChildAt(0) as? ViewGroup ?: return
 
