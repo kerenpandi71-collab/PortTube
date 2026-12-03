@@ -159,11 +159,15 @@ class PlayerActivity : PipActivity() {
                         runOnUiThread { setupRelated(playableRelatedItems) }
                     }
                 }
+            } catch (e: org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException) {
+                // An unavailable/private/removed video is an expected extraction result,
+                // not an application failure. Show a clear message without dumping a stack trace.
+                error = "Video ini tidak tersedia di YouTube atau dibatasi oleh pemiliknya."
             } catch (e: Exception) {
                 AppErrorLog.record(this@PlayerActivity, "Ekstraksi video", e.message ?: e.toString(), e)
                 error = e.message ?: e.toString()
             }
-            error?.let { runOnUiThread { showError(it) } }
+            error?.let { message -> runOnUiThread { showError(message) } }
         }
     }
 
