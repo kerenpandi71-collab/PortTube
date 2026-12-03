@@ -68,6 +68,20 @@
         android:paddingBottom="4dp">
 
         <TextView
+            android:id="@+id/tab_recommended"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Untuk Anda"
+            android:textColor="@color/bg"
+            android:textStyle="bold"
+            android:textSize="13sp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="7dp"
+            android:paddingBottom="7dp"
+            android:background="@drawable/bg_chip_active" />
+
+        <TextView
             android:id="@+id/tab_trending"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
