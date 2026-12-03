@@ -360,8 +360,8 @@ class MainActivity : AppCompatActivity() {
                         result = SearchInfo.getMoreItems(ServiceList.YouTube, qh, page)
                     }
                 }
-            } catch (_: Exception) {
-                // diabaikan: user bisa scroll lagi untuk mencoba ulang
+            } catch (e: Exception) {
+                AppErrorLog.record(this@MainActivity, "Muat halaman berikutnya", e.message ?: e.toString(), e)
             }
             runOnUiThread {
                 loadingMore = false
