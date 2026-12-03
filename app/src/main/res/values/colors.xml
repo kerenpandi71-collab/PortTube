@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#FF0000</color>
+    <color name="bg">#0F0F0F</color>
+    <color name="surface">#212121</color>
+    <color name="accent">#FF0000</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#AAAAAA</color>
+    <color name="thumb_bg">#212121</color>
 </resources>

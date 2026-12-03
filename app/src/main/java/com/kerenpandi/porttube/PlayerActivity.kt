@@ -1,0 +1,169 @@
+package com.kerenpandi.porttube
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.PlayerView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import java.util.concurrent.Executors
+
+@UnstableApi
+class PlayerActivity : AppCompatActivity() {
+
+    private var player: ExoPlayer? = null
+    private lateinit var playerView: PlayerView
+    private lateinit var titleView: TextView
+    private lateinit var metaView: TextView
+    private lateinit var progress: View
+    private lateinit var errorView: TextView
+    private val executor = Executors.newSingleThreadExecutor()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_player)
+
+        playerView = findViewById(R.id.player_view)
+        titleView = findViewById(R.id.tv_player_title)
+        metaView = findViewById(R.id.tv_player_meta)
+        progress = findViewById(R.id.player_progress)
+        errorView = findViewById(R.id.tv_player_error)
+
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent) {
+        var url = intent.getStringExtra(EXTRA_URL)
+        if (url == null) {
+            val data = intent.data?.toString()
+            if (data != null && (data.contains("youtube.com") || data.contains("youtu.be"))) {
+                url = data
+            }
+        }
+        if (url.isNullOrEmpty()) {
+            finish()
+            return
+        }
+        titleView.text = intent.getStringExtra(EXTRA_TITLE) ?: ""
+        loadVideo(url)
+    }
+
+    private fun loadVideo(url: String) {
+        progress.visibility = View.VISIBLE
+        errorView.visibility = View.GONE
+        executor.execute {
+            var error: String? = null
+            try {
+                val info = StreamInfo.getInfo(ServiceList.YouTube, url)
+                runOnUiThread {
+                    titleView.text = info.name
+                    val views = if (info.viewCount > 0) VideoAdapter.formatViews(info.viewCount) + " ditonton" else ""
+                    metaView.text = listOfNotNull(info.uploaderName, views.ifEmpty { null })
+                        .joinToString(" · ")
+                    setupRelated(info.relatedItems)
+                    setupPlayer(info)
+                }
+            } catch (e: Exception) {
+                error = e.message ?: e.toString()
+            }
+            error?.let { runOnUiThread { showError(it) } }
+        }
+    }
+
+    private fun setupPlayer(info: StreamInfo) {
+        player?.release()
+        player = ExoPlayer.Builder(this).build()
+        playerView.player = player
+
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(mapOf("Origin" to "https://www.youtube.com"))
+        val dataSourceFactory = DefaultDataSource.Factory(this, httpFactory)
+
+        val mediaItem: MediaItem
+        val mediaSource: MediaSource
+
+        if (!info.hlsUrl.isNullOrEmpty()) {
+            mediaItem = MediaItem.Builder()
+                .setUri(info.hlsUrl)
+                .setMimeType(MimeTypes.APPLICATION_M3U8)
+                .build()
+            mediaSource = HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+        } else if (!info.dashUrl.isNullOrEmpty()) {
+            mediaItem = MediaItem.Builder()
+                .setUri(info.dashUrl)
+                .setMimeType(MimeTypes.APPLICATION_MPD)
+                .build()
+            mediaSource = DashMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+        } else {
+            val streams = info.videoStreams.filter { !it.content.isNullOrEmpty() }
+            val best = streams.filter { !it.isVideoOnly }.maxByOrNull { it.height }
+                ?: streams.maxByOrNull { it.height }
+                ?: info.audioStreams.firstOrNull { !it.content.isNullOrEmpty() }
+            if (best == null || best.content.isNullOrEmpty()) {
+                showError("Tidak ada stream video yang tersedia")
+                return
+            }
+            mediaItem = MediaItem.fromUri(best.content)
+            mediaSource = ProgressiveMediaSource.Factory(dataSourceFactory)
+                .createMediaSource(mediaItem)
+        }
+
+        player?.setMediaSource(mediaSource)
+        player?.prepare()
+        player?.playWhenReady = true
+        progress.visibility = View.GONE
+    }
+
+    private fun setupRelated(items: List<InfoItem>) {
+        val rv = findViewById<RecyclerView>(R.id.rv_related)
+        if (rv.adapter == null) {
+            rv.layoutManager = LinearLayoutManager(this)
+            rv.adapter = VideoAdapter { item ->
+                val intent = Intent(this, PlayerActivity::class.java)
+                intent.putExtra(EXTRA_URL, item.url)
+                intent.putExtra(EXTRA_TITLE, item.name)
+                startActivity(intent)
+            }
+        }
+        (rv.adapter as VideoAdapter).setItems(items)
+    }
+
+    private fun showError(message: String) {
+        progress.visibility = View.GONE
+        errorView.visibility = View.VISIBLE
+        errorView.text = message
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        player?.release()
+        player = null
+    }
+
+    companion object {
+        const val EXTRA_URL = "extra_url"
+        const val EXTRA_TITLE = "extra_title"
+    }
+}
