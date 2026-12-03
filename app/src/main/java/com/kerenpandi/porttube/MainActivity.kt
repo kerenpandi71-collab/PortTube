@@ -10,6 +10,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.ListExtractor
+import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.kiosk.KioskExtractor
 import org.schabi.newpipe.extractor.search.SearchInfo
@@ -22,6 +24,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progress: View
     private lateinit var errorView: TextView
     private val executor = Executors.newSingleThreadExecutor()
+
+    // state feed aktif (kiosk atau pencarian)
+    private var kioskExtractor: KioskExtractor<InfoItem>? = null
+    private var searchQuery: String? = null
+    private var nextPage: Page? = null
+    @Volatile private var loadingMore = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +48,15 @@ class MainActivity : AppCompatActivity() {
         rv.layoutManager = LinearLayoutManager(this)
         rv.adapter = adapter
 
+        // infinite scroll: muat halaman berikutnya saat mendekati bawah daftar
+        rv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                val last = lm.findLastVisibleItemPosition()
+                if (last >= adapter.itemCount - 6) loadMore()
+            }
+        })
+
         val input = findViewById<EditText>(R.id.search_input)
         findViewById<TextView>(R.id.btn_search).setOnClickListener {
             doSearch(input.text.toString().trim())
@@ -53,11 +70,24 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        findViewById<TextView>(R.id.tab_trending).setOnClickListener { loadKiosk(null) }
-        findViewById<TextView>(R.id.tab_music).setOnClickListener { loadKiosk("Music") }
-        findViewById<TextView>(R.id.tab_gaming).setOnClickListener { loadKiosk("Gaming") }
+        val tabTrending = findViewById<TextView>(R.id.tab_trending)
+        val tabMusic = findViewById<TextView>(R.id.tab_music)
+        val tabGaming = findViewById<TextView>(R.id.tab_gaming)
+        val tabs = listOf(tabTrending, tabMusic, tabGaming)
+        tabTrending.setOnClickListener { markActive(tabs, tabTrending); setFeed("Trending", "trending") }
+        tabMusic.setOnClickListener { markActive(tabs, tabMusic); setFeed("trending_music", "musik terbaru") }
+        tabGaming.setOnClickListener { markActive(tabs, tabGaming); setFeed("trending_gaming", "gaming terbaru") }
 
-        loadKiosk(null)
+        markActive(tabs, tabTrending)
+        setFeed("Trending", "trending")
+    }
+
+    private fun markActive(tabs: List<TextView>, active: TextView) {
+        for (t in tabs) {
+            t.setTextColor(
+                if (t == active) getColor(R.color.text_primary) else getColor(R.color.text_secondary)
+            )
+        }
     }
 
     private fun doSearch(query: String) {
@@ -66,10 +96,11 @@ class MainActivity : AppCompatActivity() {
         executor.execute {
             var error: String? = null
             try {
-                val info = SearchInfo.getInfo(
-                    ServiceList.YouTube,
-                    ServiceList.YouTube.searchQHFactory.fromQuery(query)
-                )
+                val qh = ServiceList.YouTube.searchQHFactory.fromQuery(query)
+                val info = SearchInfo.getInfo(ServiceList.YouTube, qh)
+                kioskExtractor = null
+                searchQuery = query
+                nextPage = info.nextPage
                 runOnUiThread { showItems(info.relatedItems) }
             } catch (e: Exception) {
                 error = e.message ?: e.toString()
@@ -78,40 +109,84 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadKiosk(kioskId: String?) {
+    private fun setFeed(kioskId: String, fallbackQuery: String) {
         setLoading(true)
         executor.execute {
-            val result = runCatching { fetchKiosk(kioskId) }
-                .recoverCatching { e ->
-                    if (kioskId == null) {
-                        // fallback: trending bisa diblokir untuk locale tertentu
-                        fetchSearch("trending")
-                    } else {
-                        throw e
-                    }
+            var items: List<InfoItem>? = null
+            var error: String? = null
+
+            // 1. coba kiosk asli YouTube
+            try {
+                val ext = fetchKioskExtractor(kioskId)
+                ext.fetchPage()
+                val page = ext.initialPage
+                if (page.items.isNotEmpty()) {
+                    kioskExtractor = ext
+                    searchQuery = null
+                    nextPage = page.nextPage
+                    items = page.items
                 }
-            result.onSuccess { items -> runOnUiThread { showItems(items) } }
-            result.onFailure { e -> runOnUiThread { showError("Gagal memuat: ${e.message}") } }
+            } catch (e: Exception) {
+                error = e.message
+            }
+
+            // 2. fallback ke pencarian kalau kiosk gagal/kosong
+            if (items.isNullOrEmpty()) {
+                kioskExtractor = null
+                try {
+                    val qh = ServiceList.YouTube.searchQHFactory.fromQuery(fallbackQuery)
+                    val info = SearchInfo.getInfo(ServiceList.YouTube, qh)
+                    searchQuery = fallbackQuery
+                    nextPage = info.nextPage
+                    items = info.relatedItems
+                    error = null
+                } catch (e: Exception) {
+                    error = e.message ?: e.toString()
+                }
+            }
+
+            if (items != null && items.isNotEmpty()) {
+                runOnUiThread { showItems(items) }
+            } else {
+                runOnUiThread { showError("Gagal memuat: ${error ?: "tidak ada video"}") }
+            }
         }
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun fetchKiosk(kioskId: String?): List<InfoItem> {
+    private fun fetchKioskExtractor(kioskId: String): KioskExtractor<InfoItem> {
         val kioskList = ServiceList.YouTube.getKioskList()
-        val extractor = if (kioskId == null) {
-            kioskList.defaultKioskExtractor as KioskExtractor<InfoItem>
-        } else {
-            kioskList.getExtractorById(kioskId, null) as KioskExtractor<InfoItem>
-        }
-        extractor.fetchPage()
-        return extractor.initialPage.items
+        return kioskList.getExtractorById(kioskId, null) as KioskExtractor<InfoItem>
     }
 
-    private fun fetchSearch(query: String): List<InfoItem> {
-        return SearchInfo.getInfo(
-            ServiceList.YouTube,
-            ServiceList.YouTube.searchQHFactory.fromQuery(query)
-        ).relatedItems
+    private fun loadMore() {
+        if (loadingMore) return
+        val page = nextPage ?: return
+        loadingMore = true
+        executor.execute {
+            var result: ListExtractor.InfoItemsPage<InfoItem>? = null
+            try {
+                val ext = kioskExtractor
+                if (ext != null) {
+                    result = ext.getPage(page)
+                } else {
+                    val query = searchQuery
+                    if (query != null) {
+                        val qh = ServiceList.YouTube.searchQHFactory.fromQuery(query)
+                        result = SearchInfo.getMoreItems(ServiceList.YouTube, qh, page)
+                    }
+                }
+            } catch (_: Exception) {
+                // diabaikan: user bisa scroll lagi untuk mencoba ulang
+            }
+            runOnUiThread {
+                loadingMore = false
+                result?.let {
+                    nextPage = if (it.hasNextPage()) it.nextPage else null
+                    adapter.addItems(it.items)
+                }
+            }
+        }
     }
 
     private fun showItems(items: List<InfoItem>) {

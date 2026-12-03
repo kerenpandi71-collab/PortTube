@@ -22,6 +22,11 @@ class VideoAdapter(private val onClick: (StreamInfoItem) -> Unit) :
         notifyDataSetChanged()
     }
 
+    fun addItems(list: List<InfoItem>) {
+        items.addAll(list.filterIsInstance<StreamInfoItem>())
+        notifyDataSetChanged()
+    }
+
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val thumb: ImageView = v.findViewById(R.id.item_thumb)
         val title: TextView = v.findViewById(R.id.item_title)
