@@ -103,6 +103,7 @@ class PlayerActivity : PipActivity() {
             .putString("video_title", titleView.text.toString())
             .putBoolean("mini_player_visible", false)
             .apply()
+        PlayerHolder.updateSessionActivity(this, url, titleView.text.toString())
         findViewById<View>(R.id.btn_comments).setOnClickListener {
             val canonical = videoUrl?.let { canonicalWatchUrl(it) } ?: videoUrl
             if (canonical != null) {
