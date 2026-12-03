@@ -69,6 +69,8 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        findViewById<TextView>(R.id.btn_history).setOnClickListener { showWatchHistory() }
+
         val input = findViewById<EditText>(R.id.search_input)
         findViewById<TextView>(R.id.btn_search).setOnClickListener {
             doSearch(input.text.toString().trim())
@@ -134,6 +136,48 @@ class MainActivity : AppCompatActivity() {
             miniView.player = null
             if (visible) prefs.edit().putBoolean("mini_player_visible", false).apply()
         }
+    }
+
+    private fun showWatchHistory() {
+        val entries = WatchHistory.get(this)
+        if (entries.isEmpty()) {
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Riwayat tontonan")
+                .setMessage("Belum ada video yang ditonton.")
+                .setPositiveButton("Tutup", null)
+                .show()
+            return
+        }
+        fun time(ms: Long): String {
+            val total = (ms / 1000L).coerceAtLeast(0L)
+            return "%d:%02d".format(total / 60L, total % 60L)
+        }
+        val labels = entries.map { entry ->
+            val progress = if (entry.durationMs > 0L) {
+                " • " + ((entry.positionMs * 100L / entry.durationMs).coerceIn(0L, 100L)) + "%"
+            } else ""
+            entry.title + "\n" + time(entry.positionMs) +
+                (if (entry.durationMs > 0L) " / " + time(entry.durationMs) else "") + progress
+        }.toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Riwayat tontonan")
+            .setItems(labels) { _, index ->
+                val entry = entries[index]
+                startActivity(Intent(this, PlayerActivity::class.java).apply {
+                    putExtra(PlayerActivity.EXTRA_URL, entry.url)
+                    putExtra(PlayerActivity.EXTRA_TITLE, entry.title)
+                    putExtra(PlayerActivity.EXTRA_RESUME_POSITION, entry.positionMs)
+                })
+            }
+            .setNeutralButton("Hapus riwayat") { _, _ ->
+                androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setMessage("Hapus semua riwayat tontonan?")
+                    .setNegativeButton("Batal", null)
+                    .setPositiveButton("Hapus") { _, _ -> WatchHistory.clear(this) }
+                    .show()
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
     }
 
     private fun markActive(tabs: List<TextView>, active: TextView) {
