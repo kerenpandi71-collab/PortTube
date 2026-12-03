@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
@@ -28,7 +27,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.util.concurrent.Executors
 
 @UnstableApi
-class PlayerActivity : AppCompatActivity() {
+class PlayerActivity : PipActivity() {
 
     private var player: ExoPlayer? = null
     private lateinit var playerView: PlayerView
