@@ -50,9 +50,11 @@ object YouTubeActions {
     fun isChannelSubscribed(token: String, channelId: String): Boolean =
         findSubscriptionId(token, channelId) != null
 
-    private fun findSubscriptionId(token: String, channelId: String): String? {
+    private fun findSubscriptionId(token: String, channelId: String): String? = try {
         var pageToken: String? = null
+        var found: String? = null
         repeat(10) {
+            if (found != null || pageToken == "") return@repeat
             val url = okhttp3.HttpUrl.Builder()
                 .scheme("https").host("www.googleapis.com")
                 .addPathSegments("youtube/v3/subscriptions")
@@ -64,7 +66,7 @@ object YouTubeActions {
             val request = Request.Builder().url(url)
                 .header("Authorization", "Bearer $token").get().build()
             val json = http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
+                if (!response.isSuccessful) throw IllegalStateException("Gagal memeriksa subscription (${response.code})")
                 org.json.JSONObject(response.body?.string().orEmpty())
             }
             val items = json.optJSONArray("items")
@@ -72,15 +74,13 @@ object YouTubeActions {
                 for (i in 0 until items.length()) {
                     val item = items.optJSONObject(i) ?: continue
                     val id = item.optJSONObject("snippet")?.optJSONObject("resourceId")?.optString("channelId")
-                    if (id == channelId) return item.optString("id").takeIf { it.isNotBlank() }
+                    if (id == channelId) { found = item.optString("id").takeIf { it.isNotBlank() }; break }
                 }
             }
-            pageToken = json.optString("nextPageToken").takeIf { it.isNotBlank() }
-            if (pageToken == null) return null
+            pageToken = json.optString("nextPageToken").takeIf { it.isNotBlank() } ?: ""
         }
-        return null
-    }
-
+        found
+    } catch (_: Exception) { null }
     private fun changeChannelSubscription(token: String, channelId: String, subscribe: Boolean): String? {
         if (channelId.isBlank()) return "ID channel YouTube tidak ditemukan"
         try {
