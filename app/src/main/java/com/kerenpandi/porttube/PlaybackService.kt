@@ -19,10 +19,14 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        PlayerHolder.get(this)
+        // MUST enter foreground before creating ExoPlayer/MediaSession or doing
+        // any other potentially slow initialization. Android's FGS deadline
+        // starts as soon as startForegroundService() is requested.
+        startPlaybackForeground()
 
-        // Media3 provider renders the real playback notification, including
-        // media actions and artwork supplied by MediaMetadata.
+        // Initialize Media3 only after the bootstrap foreground notification
+        // has been posted. Media3 can then replace it using the same ID.
+        PlayerHolder.get(this)
         val provider = DefaultMediaNotificationProvider.Builder(this)
             .setChannelId(CHANNEL_ID)
             .setChannelName(R.string.media_playback_channel)
@@ -30,8 +34,6 @@ class PlaybackService : MediaSessionService() {
             .build()
             .apply { setSmallIcon(R.drawable.ic_stat_porttube) }
         setMediaNotificationProvider(provider)
-
-        startPlaybackForeground()
     }
 
     private fun startPlaybackForeground() {
