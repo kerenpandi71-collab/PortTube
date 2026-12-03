@@ -36,6 +36,12 @@ class PlaybackService : MediaSessionService() {
         setMediaNotificationProvider(provider)
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Reassert foreground state immediately for every explicit start request,
+        // before MediaSessionService processes the command.
+        startPlaybackForeground()
+        return super.onStartCommand(intent, flags, startId)
+    }
     private fun startPlaybackForeground() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(

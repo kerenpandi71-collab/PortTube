@@ -119,7 +119,7 @@ class MainActivity : AppCompatActivity() {
         val tabGaming = findViewById<TextView>(R.id.tab_gaming)
         val tabs = listOf(tabRecommended, tabTrending, tabMusic, tabSubs, tabGaming)
         tabRecommended.setOnClickListener { markActive(tabs, tabRecommended); loadRecommendedFeed() }
-        tabTrending.setOnClickListener { markActive(tabs, tabTrending); setFeed("Trending", "trending") }
+        tabTrending.setOnClickListener { markActive(tabs, tabTrending); setFeed("Trending", "video trending Indonesia") }
         tabMusic.setOnClickListener { markActive(tabs, tabMusic); setFeed("trending_music", "musik terbaru") }
         tabSubs.setOnClickListener { markActive(tabs, tabSubs); loadSubscriptions() }
         tabGaming.setOnClickListener { markActive(tabs, tabGaming); setFeed("trending_gaming", "gaming terbaru") }
@@ -209,23 +209,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // Add current YouTube trending videos to keep the home feed varied
-            // when local watch history is short or related results are sparse.
-            try {
-                val ext = fetchKioskExtractor("Trending")
-                ext.fetchPage()
-                val page = ext.initialPage
-                trendExtractor = ext
-                trendNextPage = page.nextPage
-                page.items
-                    .filter { it is StreamInfoItem && !watchedUrls.contains(it.url) }
-                    .forEach { item ->
-                        merged.putIfAbsent(item.url, item)
-                        recommendationScores[item.url] = (recommendationScores[item.url] ?: 0.0) + 2.0
-                    }
-            } catch (e: Exception) {
-                error = e.message ?: error
-            }
+            // Do not depend on YouTube's unstable Trending kiosk parser.
+            // Recommendations remain based on related videos from watch history;
+            // the regular search fallback below fills an empty result set.
 
             // Rank by repeated overlap with related-video lists from recent watches,
             // with a smaller trend boost for discovery and variety.
@@ -313,20 +299,24 @@ class MainActivity : AppCompatActivity() {
             var items: List<InfoItem>? = null
             var error: String? = null
 
-            // 1. coba kiosk asli YouTube
-            try {
-                val ext = fetchKioskExtractor(kioskId)
-                ext.fetchPage()
-                val page = ext.initialPage
-                if (page.items.isNotEmpty()) {
-                    kioskExtractor = ext
-                    searchQuery = null
-                    nextPage = page.nextPage
-                    items = page.items
+            // 1. Use kiosk only for categories whose parser is still available.
+            // YouTube removed/changed the Trending "Now"/"Videos" tab expected by
+            // NewPipe Extractor, so Trending goes straight to normal search.
+            if (kioskId != "Trending") {
+                try {
+                    val ext = fetchKioskExtractor(kioskId)
+                    ext.fetchPage()
+                    val page = ext.initialPage
+                    if (page.items.isNotEmpty()) {
+                        kioskExtractor = ext
+                        searchQuery = null
+                        nextPage = page.nextPage
+                        items = page.items
+                    }
+                } catch (e: Exception) {
+                    AppErrorLog.record(this@MainActivity, "Feed", e.message ?: e.toString(), e)
+                    error = e.message
                 }
-            } catch (e: Exception) {
-                AppErrorLog.record(this@MainActivity, "Feed", e.message ?: e.toString(), e)
-                error = e.message
             }
 
             // 2. fallback ke pencarian kalau kiosk gagal/kosong
