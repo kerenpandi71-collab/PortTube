@@ -50,8 +50,7 @@ object PlayableVideoFilter {
                 !it.isVideoOnly && !it.content.isNullOrEmpty()
             }
             val hasHls = !info.hlsUrl.isNullOrEmpty()
-            val hasDash = !info.dashMpdUrl.isNullOrEmpty() &&
-                info.videoStreams.isNotEmpty() && info.audioStreams.isNotEmpty()
+            val hasDash = !info.dashMpdUrl.isNullOrEmpty()
             progressiveWithAudio || hasHls || hasDash
         } catch (_: Exception) {
             false
