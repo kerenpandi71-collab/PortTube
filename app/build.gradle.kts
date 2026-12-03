@@ -15,16 +15,6 @@ android {
         versionName = "1.6.7"
     }
 
-    signingConfigs {
-        getByName("debug") {
-            // keystore tetap di-commit supaya SHA-1 stabil (dibutuhkan untuk OAuth Client ID Google)
-            storeFile = file("debug.keystore")
-            storePassword = "porttube2025"
-            keyAlias = "porttube"
-            keyPassword = "porttube2025"
-        }
-    }
-
     buildTypes {
         release {
             isMinifyEnabled = false
