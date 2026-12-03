@@ -97,6 +97,7 @@ object YouTubeActions {
                     .build()
                 http.newCall(request).execute().use { response ->
                     if (response.isSuccessful) return null
+                    if (response.code == 409 && findSubscriptionId(token, channelId) != null) return null
                     val body = response.body?.string().orEmpty()
                     return "Gagal subscribe (${response.code}): ${body.take(220)}"
                 }
