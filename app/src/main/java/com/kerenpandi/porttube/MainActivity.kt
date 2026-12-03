@@ -147,6 +147,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showWatchHistory() {
+        refreshRecommendationsOnResume = true
         startActivity(Intent(this, HistoryActivity::class.java))
     }
 
