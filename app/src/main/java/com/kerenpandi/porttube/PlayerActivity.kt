@@ -39,6 +39,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var progress: View
     private lateinit var errorView: TextView
     private var videoUrl: String? = null
+    private var currentUploaderUrl: String? = null
     private var playStateListener: Player.Listener? = null
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -79,6 +80,7 @@ class PlayerActivity : AppCompatActivity() {
             if (canonical != null) {
                 val intent = Intent(this, CommentsActivity::class.java)
                 intent.putExtra(CommentsActivity.EXTRA_URL, canonical)
+                currentUploaderUrl?.let { intent.putExtra(CommentsActivity.EXTRA_CHANNEL_ID, it) }
                 startActivity(intent)
             }
         }
@@ -94,6 +96,7 @@ class PlayerActivity : AppCompatActivity() {
                 val info = StreamInfo.getInfo(ServiceList.YouTube, url)
                 runOnUiThread {
                     titleView.text = info.name
+                    currentUploaderUrl = info.uploaderUrl
                     val views = if (info.viewCount > 0) VideoAdapter.formatViews(info.viewCount) + " ditonton" else ""
                     metaView.text = listOfNotNull(info.uploaderName, views.ifEmpty { null })
                         .joinToString(" · ")

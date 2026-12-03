@@ -11,8 +11,18 @@ android {
         applicationId = "com.kerenpandi.porttube"
         minSdk = 26
         targetSdk = 34
-        versionCode = 16
-        versionName = "1.4.1"
+        versionCode = 17
+        versionName = "1.5.0"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            // keystore tetap di-commit supaya SHA-1 stabil (dibutuhkan untuk OAuth Client ID Google)
+            storeFile = file("debug.keystore")
+            storePassword = "porttube2025"
+            keyAlias = "porttube"
+            keyPassword = "porttube2025"
+        }
     }
 
     buildTypes {
@@ -42,4 +52,5 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("com.github.bumptech.glide:glide:4.16.0")
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
 }
