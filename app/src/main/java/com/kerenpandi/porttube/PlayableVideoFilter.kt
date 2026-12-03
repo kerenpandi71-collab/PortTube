@@ -3,14 +3,15 @@ package com.kerenpandi.porttube
 import android.content.Context
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Fail-closed validation for videos shown in lists.
- * A result is kept only when NewPipe can extract it and the extractor exposes
- * a source supported by PlayerActivity.
+ * Reject videos only when NewPipe explicitly reports them unavailable or
+ * successfully extracts them but exposes no source supported by PlayerActivity.
+ * Transient network/parser failures are kept so one bad request cannot empty a feed.
  */
 object PlayableVideoFilter {
     private val validationCache = ConcurrentHashMap<String, Boolean>()
@@ -37,7 +38,7 @@ object PlayableVideoFilter {
             AppErrorLog.record(
                 context,
                 source,
-                "Menyembunyikan $rejected dari $checked video karena ekstraksi gagal atau tidak memiliki stream yang didukung."
+                "Menyembunyikan $rejected dari $checked video yang dinyatakan tidak tersedia atau tidak memiliki stream yang didukung."
             )
         }
         return result
@@ -52,8 +53,12 @@ object PlayableVideoFilter {
             val hasHls = !info.hlsUrl.isNullOrEmpty()
             val hasDash = !info.dashMpdUrl.isNullOrEmpty()
             progressiveWithAudio || hasHls || hasDash
-        } catch (_: Exception) {
+        } catch (_: ContentNotAvailableException) {
             false
+        } catch (_: Exception) {
+            // Network, rate-limit, and parser failures are inconclusive, not proof
+            // that the video is unplayable. Keep it and let playback report errors.
+            true
         }
     }
 }

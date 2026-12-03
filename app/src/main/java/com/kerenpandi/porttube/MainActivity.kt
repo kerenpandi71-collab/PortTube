@@ -208,16 +208,44 @@ class MainActivity : AppCompatActivity() {
             // Rank by repeated overlap with related-video lists from recent watches,
             // with a smaller trend boost for discovery and variety.
             val rankedItems = merged.values.sortedByDescending { recommendationScores[it.url] ?: 0.0 }
-            val items = PlayableVideoFilter.filter(this@MainActivity, rankedItems, "Filter rekomendasi")
             kioskExtractor = trendExtractor
             searchQuery = null
             nextPage = trendNextPage
 
+            // Show candidates immediately. Do not leave the home screen spinning
+            // while dozens of videos are checked one-by-one in the background.
+            if (rankedItems.isNotEmpty()) {
+                runOnUiThread { showItems(rankedItems) }
+            }
+
+            var items = PlayableVideoFilter.filter(
+                this@MainActivity, rankedItems, "Filter rekomendasi"
+            )
+
+            // Trending can break when YouTube changes its kiosk tabs. If there is
+            // no history-based result either, use ordinary search as a safe feed.
+            if (items.isEmpty()) {
+                try {
+                    val qh = ServiceList.YouTube.searchQHFactory.fromQuery("video populer terbaru")
+                    val searchInfo = SearchInfo.getInfo(ServiceList.YouTube, qh)
+                    searchQuery = "video populer terbaru"
+                    kioskExtractor = null
+                    nextPage = searchInfo.nextPage
+                    val fallbackItems = searchInfo.relatedItems
+                    runOnUiThread { showItems(fallbackItems) }
+                    items = PlayableVideoFilter.filter(
+                        this@MainActivity, fallbackItems, "Filter fallback rekomendasi"
+                    )
+                } catch (e: Exception) {
+                    error = e.message ?: error
+                }
+            }
+
             if (items.isNotEmpty()) {
                 runOnUiThread { showItems(items) }
-            } else {
+            } else if (rankedItems.isEmpty()) {
                 runOnUiThread {
-                    showError("Beranda belum bisa dimuat. Periksa koneksi internet atau coba lagi. " + (error ?: ""))
+                    showError("Belum ada video rekomendasi. Coba cari video atau periksa koneksi. " + (error ?: ""))
                 }
             }
         }
