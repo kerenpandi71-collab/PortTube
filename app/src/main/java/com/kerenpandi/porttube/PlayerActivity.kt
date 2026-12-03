@@ -114,7 +114,6 @@ class PlayerActivity : PipActivity() {
             if (canonical != null) {
                 val intent = Intent(this, CommentsActivity::class.java)
                 intent.putExtra(CommentsActivity.EXTRA_URL, canonical)
-                currentUploaderUrl?.let { intent.putExtra(CommentsActivity.EXTRA_CHANNEL_ID, it) }
                 startActivity(intent)
             }
         }
