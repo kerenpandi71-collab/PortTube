@@ -47,6 +47,40 @@ object YouTubeActions {
     fun unsubscribeChannel(token: String, channelId: String): String? =
         changeChannelSubscription(token, channelId, subscribe = false)
 
+    fun isChannelSubscribed(token: String, channelId: String): Boolean =
+        findSubscriptionId(token, channelId) != null
+
+    private fun findSubscriptionId(token: String, channelId: String): String? {
+        var pageToken: String? = null
+        repeat(10) {
+            val url = okhttp3.HttpUrl.Builder()
+                .scheme("https").host("www.googleapis.com")
+                .addPathSegments("youtube/v3/subscriptions")
+                .addQueryParameter("part", "id,snippet")
+                .addQueryParameter("mine", "true")
+                .addQueryParameter("maxResults", "50")
+                .apply { if (!pageToken.isNullOrBlank()) addQueryParameter("pageToken", pageToken) }
+                .build()
+            val request = Request.Builder().url(url)
+                .header("Authorization", "Bearer $token").get().build()
+            val json = http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                org.json.JSONObject(response.body?.string().orEmpty())
+            }
+            val items = json.optJSONArray("items")
+            if (items != null) {
+                for (i in 0 until items.length()) {
+                    val item = items.optJSONObject(i) ?: continue
+                    val id = item.optJSONObject("snippet")?.optJSONObject("resourceId")?.optString("channelId")
+                    if (id == channelId) return item.optString("id").takeIf { it.isNotBlank() }
+                }
+            }
+            pageToken = json.optString("nextPageToken").takeIf { it.isNotBlank() }
+            if (pageToken == null) return null
+        }
+        return null
+    }
+
     private fun changeChannelSubscription(token: String, channelId: String, subscribe: Boolean): String? {
         if (channelId.isBlank()) return "ID channel YouTube tidak ditemukan"
         try {
@@ -68,16 +102,8 @@ object YouTubeActions {
                 }
             }
 
-            val lookup = Request.Builder()
-                .url("https://www.googleapis.com/youtube/v3/subscriptions?part=id&mine=true&forChannelId=${java.net.URLEncoder.encode(channelId, "UTF-8")}")
-                .header("Authorization", "Bearer $token")
-                .get().build()
-            val subscriptionId = http.newCall(lookup).execute().use { response ->
-                if (!response.isSuccessful) return "Gagal memeriksa subscription (${response.code})"
-                val json = org.json.JSONObject(response.body?.string().orEmpty())
-                val items = json.optJSONArray("items")
-                if (items == null || items.length() == 0) null else items.getJSONObject(0).optString("id")
-            } ?: return "Subscription channel tidak ditemukan"
+            val subscriptionId = findSubscriptionId(token, channelId)
+                ?: return "Subscription channel tidak ditemukan"
 
             val delete = Request.Builder()
                 .url("https://www.googleapis.com/youtube/v3/subscriptions?id=${java.net.URLEncoder.encode(subscriptionId, "UTF-8")}")
