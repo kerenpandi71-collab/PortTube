@@ -1,11 +1,15 @@
 package com.kerenpandi.porttube
 
+import android.app.PictureInPictureParams
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -91,9 +95,15 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun setupPlayer(info: StreamInfo) {
-        player?.release()
-        player = ExoPlayer.Builder(this).build()
+        player = PlayerHolder.get(this)
         playerView.player = player
+        player?.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                    PlaybackService.stop(this@PlayerActivity)
+                }
+            }
+        })
 
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
@@ -134,6 +144,7 @@ class PlayerActivity : AppCompatActivity() {
         player?.prepare()
         player?.playWhenReady = true
         progress.visibility = View.GONE
+        PlaybackService.start(this, info.name)
     }
 
     private fun setupRelated(items: List<InfoItem>) {
@@ -158,8 +169,22 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        player?.release()
-        player = null
+        playerView.player = null
+        if (isFinishing) {
+            player?.stop()
+            PlaybackService.stop(this)
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // keluar dari aplikasi saat video jalan -> masuk mode mini player (PiP)
+        if (Build.VERSION.SDK_INT >= 26 && player?.isPlaying == true) {
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational(16, 9))
+                .build()
+            enterPictureInPictureMode(params)
+        }
     }
 
     companion object {
