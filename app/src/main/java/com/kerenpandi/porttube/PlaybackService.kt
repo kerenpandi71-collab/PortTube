@@ -1,59 +1,22 @@
 package com.kerenpandi.porttube
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
-import androidx.core.app.NotificationCompat
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
 /**
- * MediaSessionService: notifikasi media otomatis (play/pause/next),
- * kontrol di lockscreen, dan kartu media di panel QS.
+ * MediaSessionService supplies Android's native media notification and controls
+ * for Quick Settings, the notification shade, and the lock screen.
  */
 @UnstableApi
 class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        // pastikan player + MediaSession sudah ada (dibuat sekali di PlayerHolder)
+        // PlayerHolder owns the single ExoPlayer and MediaSession instance.
         PlayerHolder.get(this)
-        // WAJIB: masuk foreground segera, kalau tidak -> crash
-        // ForegroundServiceDidNotStartInTimeException
-        startForegroundNow()
-    }
-
-    private fun startForegroundNow() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            val nm = getSystemService(NotificationManager::class.java)
-            if (nm.getNotificationChannel(LEGACY_CHANNEL_ID) == null) {
-                nm.createNotificationChannel(
-                    NotificationChannel(
-                        LEGACY_CHANNEL_ID,
-                        "PortTube",
-                        NotificationManager.IMPORTANCE_LOW
-                    )
-                )
-            }
-        }
-        val notification = NotificationCompat.Builder(this, LEGACY_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("PortTube")
-            .setContentText("Memutar video")
-            .setOngoing(true)
-            .setSilent(true)
-            .build()
-
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIF_ID, notification)
-        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -69,21 +32,16 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        // session dimiliki PlayerHolder, jangan di-release di sini
+        // Player/session lifetime is managed by PlayerHolder.
         super.onDestroy()
     }
 
     companion object {
-        const val NOTIF_ID = 2001
-        const val LEGACY_CHANNEL_ID = "playback_legacy"
-
-        fun start(context: Context, title: String) {
-            val intent = Intent(context, PlaybackService::class.java)
-            intent.putExtra("title", title)
-            context.startForegroundService(intent)
+        fun start(context: android.content.Context, title: String) {
+            context.startForegroundService(Intent(context, PlaybackService::class.java))
         }
 
-        fun stop(context: Context) {
+        fun stop(context: android.content.Context) {
             context.stopService(Intent(context, PlaybackService::class.java))
         }
     }
