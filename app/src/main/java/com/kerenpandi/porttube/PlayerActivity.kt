@@ -132,6 +132,11 @@ class PlayerActivity : PipActivity() {
                 runOnUiThread {
                     titleView.text = info.name
                     currentUploaderUrl = info.uploaderUrl
+                    getSharedPreferences("porttube_player", MODE_PRIVATE).edit()
+                        .putString("video_title", info.name)
+                        .putString("video_artist", info.uploaderName)
+                        .putString("video_thumbnail", info.thumbnails.maxByOrNull { it.height }?.url.orEmpty())
+                        .apply()
                     currentVideoId = videoIdOf(url)
                     refreshLikeUi()
                     refreshSubscribeUi()
