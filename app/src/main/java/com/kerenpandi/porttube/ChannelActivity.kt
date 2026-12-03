@@ -22,7 +22,11 @@ class ChannelActivity : AppCompatActivity() {
     private lateinit var errorView: TextView
     private lateinit var subscribeBtn: TextView
 
+    private val googleAuth by lazy { GoogleAuthDelegate(this) }
     private var channelUrl: String? = null
+    private var channelId: String? = null
+    private var channelName: String = ""
+    private var isBusySubscribing = false
     private var tabExtractor: ChannelTabExtractor? = null
     private var nextPage: Page? = null
     @Volatile private var loadingMore = false
@@ -76,6 +80,8 @@ class ChannelActivity : AppCompatActivity() {
             try {
                 val info = ChannelInfo.getInfo(ServiceList.YouTube, url)
                 runOnUiThread {
+                    channelId = info.id
+                    channelName = info.name
                     findViewById<TextView>(R.id.tv_channel_name).text = info.name
                     val subs = if (info.subscriberCount >= 0)
                         VideoAdapter.formatViews(info.subscriberCount) + " subscriber" else ""
@@ -140,7 +146,7 @@ class ChannelActivity : AppCompatActivity() {
         }
     }
 
-    // ---- subscribe lokal (tanpa login Google) ----
+    // ---- YouTube account subscription (OAuth) ----
 
     private fun prefs() = getSharedPreferences("porttube_subs", MODE_PRIVATE)
 
@@ -148,11 +154,46 @@ class ChannelActivity : AppCompatActivity() {
         prefs().getStringSet(KEY_CHANNELS, emptySet())?.contains(url) == true
 
     private fun toggleSubscribe() {
-        val url = channelUrl ?: return
-        val set = HashSet(prefs().getStringSet(KEY_CHANNELS, emptySet()) ?: emptySet())
-        if (set.contains(url)) set.remove(url) else set.add(url)
-        prefs().edit().putStringSet(KEY_CHANNELS, set).apply()
-        refreshSubscribeUi()
+        if (isBusySubscribing) return
+        val id = channelId
+        val url = channelUrl
+        if (id.isNullOrBlank() || url.isNullOrBlank()) {
+            android.widget.Toast.makeText(this, "Data channel belum siap", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        isBusySubscribing = true
+        subscribeBtn.isEnabled = false
+        subscribeBtn.text = "MEMPROSES…"
+        googleAuth.requestToken { token ->
+            if (token.isNullOrBlank()) {
+                isBusySubscribing = false
+                subscribeBtn.isEnabled = true
+                refreshSubscribeUi()
+                android.widget.Toast.makeText(this, "Login Google dibatalkan atau gagal", android.widget.Toast.LENGTH_LONG).show()
+                return@requestToken
+            }
+            val remove = isSubscribed(url)
+            executor.execute {
+                val error = if (remove) YouTubeActions.unsubscribeChannel(token, id)
+                    else YouTubeActions.subscribeChannel(token, id)
+                runOnUiThread {
+                    isBusySubscribing = false
+                    subscribeBtn.isEnabled = true
+                    if (error == null) {
+                        val set = HashSet(prefs().getStringSet(KEY_CHANNELS, emptySet()) ?: emptySet())
+                        if (remove) set.remove(url) else set.add(url)
+                        prefs().edit().putStringSet(KEY_CHANNELS, set).apply()
+                        refreshSubscribeUi()
+                        android.widget.Toast.makeText(this,
+                            if (remove) "Berhasil unsubscribe dari $channelName" else "Berhasil subscribe ke $channelName",
+                            android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        refreshSubscribeUi()
+                        android.widget.Toast.makeText(this, error, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
     }
 
     private fun refreshSubscribeUi() {
