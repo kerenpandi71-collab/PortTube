@@ -86,6 +86,11 @@ class PlayerActivity : PipActivity() {
         }
         titleView.text = intent.getStringExtra(EXTRA_TITLE) ?: ""
         videoUrl = url
+        getSharedPreferences("porttube_player", MODE_PRIVATE).edit()
+            .putString("video_url", url)
+            .putString("video_title", titleView.text.toString())
+            .putBoolean("mini_player_visible", false)
+            .apply()
         findViewById<View>(R.id.btn_comments).setOnClickListener {
             val canonical = videoUrl?.let { canonicalWatchUrl(it) } ?: videoUrl
             if (canonical != null) {
@@ -342,7 +347,9 @@ class PlayerActivity : PipActivity() {
     override fun onDestroy() {
         super.onDestroy()
         playerView.player = null
-        if (isFinishing) {
+        val miniPlayerVisible = getSharedPreferences("porttube_player", MODE_PRIVATE)
+            .getBoolean("mini_player_visible", false)
+        if (isFinishing && !miniPlayerVisible) {
             player?.stop()
             PlaybackService.stop(this)
         }
