@@ -147,49 +147,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showWatchHistory() {
-        val entries = WatchHistory.get(this)
-        if (entries.isEmpty()) {
-            androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Riwayat tontonan")
-                .setMessage("Video yang kamu tonton akan muncul di sini.")
-                .setPositiveButton("Tutup", null)
-                .show()
-            return
-        }
-        val list = RecyclerView(this).apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
-            setPadding(0, 8, 0, 8)
-            clipToPadding = false
-            adapter = WatchHistoryAdapter(entries) { entry ->
-                refreshRecommendationsOnResume = true
-                val launch = Intent(this@MainActivity, PlayerActivity::class.java).apply {
-                    putExtra(PlayerActivity.EXTRA_URL, entry.url)
-                    putExtra(PlayerActivity.EXTRA_TITLE, entry.title)
-                    putExtra(PlayerActivity.EXTRA_RESUME_POSITION, entry.positionMs)
-                }
-                startActivity(launch)
-            }
-        }
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Riwayat tontonan")
-            .setView(list)
-            .setPositiveButton("Selesai", null)
-            .setNeutralButton("Hapus riwayat", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setTitle("Hapus riwayat tontonan?")
-                    .setMessage("Semua riwayat dan posisi terakhir video akan dihapus.")
-                    .setNegativeButton("Batal", null)
-                    .setPositiveButton("Hapus") { _, _ ->
-                        WatchHistory.clear(this)
-                        dialog.dismiss()
-                        android.widget.Toast.makeText(this, "Riwayat dihapus", android.widget.Toast.LENGTH_SHORT).show()
-                    }.show()
-            }
-        }
-        dialog.show()
+        startActivity(Intent(this, HistoryActivity::class.java))
     }
 
     private fun loadRecommendedFeed() {
