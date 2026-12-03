@@ -173,7 +173,7 @@ class ChannelActivity : AppCompatActivity() {
                 return@requestToken
             }
             executor.execute {
-                val remove = YouTubeActions.isChannelSubscribed(token, id)
+                val remove = isSubscribed(url)
                 val error = if (remove) YouTubeActions.unsubscribeChannel(token, id)
                     else YouTubeActions.subscribeChannel(token, id)
                 runOnUiThread {
