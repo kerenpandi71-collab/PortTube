@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
@@ -40,10 +41,16 @@ class MainActivity : AppCompatActivity() {
         errorView = findViewById(R.id.tv_error)
 
         adapter = VideoAdapter { item ->
-            val intent = Intent(this, PlayerActivity::class.java)
-            intent.putExtra(PlayerActivity.EXTRA_URL, item.url)
-            intent.putExtra(PlayerActivity.EXTRA_TITLE, item.name)
-            startActivity(intent)
+            if (item is ChannelInfoItem) {
+                val intent = Intent(this, ChannelActivity::class.java)
+                intent.putExtra(ChannelActivity.EXTRA_URL, item.url)
+                startActivity(intent)
+            } else {
+                val intent = Intent(this, PlayerActivity::class.java)
+                intent.putExtra(PlayerActivity.EXTRA_URL, item.url)
+                intent.putExtra(PlayerActivity.EXTRA_TITLE, item.name)
+                startActivity(intent)
+            }
         }
         rv.layoutManager = LinearLayoutManager(this)
         rv.adapter = adapter

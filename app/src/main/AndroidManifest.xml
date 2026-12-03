@@ -52,5 +52,12 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+        <activity
+            android:name=".ChannelActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".CommentsActivity"
+            android:exported="false" />
     </application>
 </manifest>

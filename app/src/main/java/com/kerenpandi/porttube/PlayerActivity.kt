@@ -10,6 +10,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -36,6 +37,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var metaView: TextView
     private lateinit var progress: View
     private lateinit var errorView: TextView
+    private var videoUrl: String? = null
     private val executor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +71,15 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         titleView.text = intent.getStringExtra(EXTRA_TITLE) ?: ""
+        videoUrl = url
+        findViewById<View>(R.id.btn_comments).setOnClickListener {
+            val v = videoUrl
+            if (v != null) {
+                val intent = Intent(this, CommentsActivity::class.java)
+                intent.putExtra(CommentsActivity.EXTRA_URL, v)
+                startActivity(intent)
+            }
+        }
         loadVideo(url)
     }
 
@@ -84,6 +95,14 @@ class PlayerActivity : AppCompatActivity() {
                     val views = if (info.viewCount > 0) VideoAdapter.formatViews(info.viewCount) + " ditonton" else ""
                     metaView.text = listOfNotNull(info.uploaderName, views.ifEmpty { null })
                         .joinToString(" · ")
+                    metaView.setOnClickListener {
+                        val up = info.uploaderUrl
+                        if (!up.isNullOrEmpty()) {
+                            val intent = Intent(this@PlayerActivity, ChannelActivity::class.java)
+                            intent.putExtra(ChannelActivity.EXTRA_URL, up)
+                            startActivity(intent)
+                        }
+                    }
                     setupRelated(info.relatedItems)
                     setupPlayer(info)
                 }
@@ -152,10 +171,16 @@ class PlayerActivity : AppCompatActivity() {
         if (rv.adapter == null) {
             rv.layoutManager = LinearLayoutManager(this)
             rv.adapter = VideoAdapter { item ->
-                val intent = Intent(this, PlayerActivity::class.java)
-                intent.putExtra(EXTRA_URL, item.url)
-                intent.putExtra(EXTRA_TITLE, item.name)
-                startActivity(intent)
+                if (item is ChannelInfoItem) {
+                    val intent = Intent(this, ChannelActivity::class.java)
+                    intent.putExtra(ChannelActivity.EXTRA_URL, item.url)
+                    startActivity(intent)
+                } else {
+                    val intent = Intent(this, PlayerActivity::class.java)
+                    intent.putExtra(EXTRA_URL, item.url)
+                    intent.putExtra(EXTRA_TITLE, item.name)
+                    startActivity(intent)
+                }
             }
         }
         (rv.adapter as VideoAdapter).setItems(items)

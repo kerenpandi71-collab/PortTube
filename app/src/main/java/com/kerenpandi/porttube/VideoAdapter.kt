@@ -8,22 +8,23 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.util.Locale
 
-class VideoAdapter(private val onClick: (StreamInfoItem) -> Unit) :
+class VideoAdapter(private val onClick: (InfoItem) -> Unit) :
     RecyclerView.Adapter<VideoAdapter.VH>() {
 
-    private val items = ArrayList<StreamInfoItem>()
+    private val items = ArrayList<InfoItem>()
 
     fun setItems(list: List<InfoItem>) {
         items.clear()
-        items.addAll(list.filterIsInstance<StreamInfoItem>())
+        items.addAll(list)
         notifyDataSetChanged()
     }
 
     fun addItems(list: List<InfoItem>) {
-        items.addAll(list.filterIsInstance<StreamInfoItem>())
+        items.addAll(list)
         notifyDataSetChanged()
     }
 
@@ -43,18 +44,31 @@ class VideoAdapter(private val onClick: (StreamInfoItem) -> Unit) :
         val item = items[position]
         holder.title.text = item.name
 
-        val views = if (item.viewCount >= 0) formatViews(item.viewCount) + " ditonton" else ""
-        val date = item.textualUploadDate ?: ""
-        holder.meta.text = listOfNotNull(
-            item.uploaderName,
-            views.ifEmpty { null },
-            date.ifEmpty { null }
-        ).joinToString(" · ")
+        if (item is StreamInfoItem) {
+            val views = if (item.viewCount >= 0) formatViews(item.viewCount) + " ditonton" else ""
+            val date = item.textualUploadDate ?: ""
+            holder.meta.text = listOfNotNull(
+                item.uploaderName,
+                views.ifEmpty { null },
+                date.ifEmpty { null }
+            ).joinToString(" · ")
 
-        if (item.duration > 0) {
-            holder.duration.visibility = View.VISIBLE
-            holder.duration.text = formatDuration(item.duration)
+            if (item.duration > 0) {
+                holder.duration.visibility = View.VISIBLE
+                holder.duration.text = formatDuration(item.duration)
+            } else {
+                holder.duration.visibility = View.GONE
+            }
+        } else if (item is ChannelInfoItem) {
+            val subs = if (item.subscriberCount >= 0)
+                formatViews(item.subscriberCount) + " subscriber" else ""
+            holder.meta.text = listOfNotNull(
+                "Channel",
+                subs.ifEmpty { null }
+            ).joinToString(" · ")
+            holder.duration.visibility = View.GONE
         } else {
+            holder.meta.text = ""
             holder.duration.visibility = View.GONE
         }
 
