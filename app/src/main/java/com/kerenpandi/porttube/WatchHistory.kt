@@ -9,7 +9,9 @@ data class WatchHistoryEntry(
     val title: String,
     val positionMs: Long,
     val durationMs: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val thumbnailUrl: String = "",
+    val uploaderName: String = ""
 )
 
 object WatchHistory {
@@ -18,7 +20,7 @@ object WatchHistory {
     private const val MAX_ITEMS = 100
 
     @Synchronized
-    fun save(context: Context, url: String, title: String, positionMs: Long, durationMs: Long) {
+    fun save(context: Context, url: String, title: String, positionMs: Long, durationMs: Long, thumbnailUrl: String = "", uploaderName: String = "") {
         if (url.isBlank()) return
         val entries = get(context).filterNot { it.url == url }.toMutableList()
         entries.add(
@@ -28,7 +30,9 @@ object WatchHistory {
                 title = title.ifBlank { url },
                 positionMs = positionMs.coerceAtLeast(0L),
                 durationMs = durationMs.coerceAtLeast(0L),
-                updatedAt = System.currentTimeMillis()
+                updatedAt = System.currentTimeMillis(),
+                thumbnailUrl = thumbnailUrl,
+                uploaderName = uploaderName
             )
         )
         val json = JSONArray()
@@ -39,6 +43,8 @@ object WatchHistory {
                 put("position", entry.positionMs)
                 put("duration", entry.durationMs)
                 put("updated", entry.updatedAt)
+                put("thumbnail", entry.thumbnailUrl)
+                put("uploader", entry.uploaderName)
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -62,7 +68,9 @@ object WatchHistory {
                             title = item.optString("title", url),
                             positionMs = item.optLong("position", 0L),
                             durationMs = item.optLong("duration", 0L),
-                            updatedAt = item.optLong("updated", 0L)
+                            updatedAt = item.optLong("updated", 0L),
+                            thumbnailUrl = item.optString("thumbnail", ""),
+                            uploaderName = item.optString("uploader", "")
                         )
                     )
                 }
