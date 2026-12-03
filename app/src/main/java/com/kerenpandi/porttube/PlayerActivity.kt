@@ -284,7 +284,7 @@ class PlayerActivity : PipActivity() {
     }
 
     private fun refreshLikeUi() {
-        btnLike.text = if (isLiked()) "\ud83d\udc4d Disukai" else "\ud83d\udc4d Like"
+        btnLike.text = if (isLiked()) "★ Favorit" else "☆ Favorit"
     }
 
     private fun onLikeClicked() {
