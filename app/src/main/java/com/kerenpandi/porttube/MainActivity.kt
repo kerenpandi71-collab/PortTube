@@ -154,43 +154,54 @@ class MainActivity : AppCompatActivity() {
     private fun loadRecommendedFeed() {
         setLoading(true)
         executor.execute {
-            var items: List<InfoItem> = emptyList()
+            val merged = LinkedHashMap<String, InfoItem>()
+            var trendExtractor: KioskExtractor<InfoItem>? = null
+            var trendNextPage: Page? = null
             var error: String? = null
-            val last = WatchHistory.get(this).firstOrNull()
-            if (last != null) {
+
+            // Build a broader local recommendation mix from several recent
+            // watches instead of relying on only the newest video's related list.
+            val recentHistory = try { WatchHistory.get(this).take(4) } catch (_: Exception) { emptyList() }
+            for (entry in recentHistory) {
                 try {
-                    val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(ServiceList.YouTube, last.url)
-                    items = info.relatedItems.filter { it !is ChannelInfoItem && it !is PlaylistInfoItem }
-                } catch (e: Exception) {
-                    error = e.message
-                }
-            }
-            if (items.isEmpty()) {
-                try {
-                    val ext = fetchKioskExtractor("Trending")
-                    ext.fetchPage()
-                    items = ext.initialPage.items
-                    kioskExtractor = ext
-                    nextPage = ext.initialPage.nextPage
-                    searchQuery = null
+                    val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(
+                        ServiceList.YouTube, entry.url
+                    )
+                    info.relatedItems
+                        .filter { it !is ChannelInfoItem && it !is PlaylistInfoItem }
+                        .forEach { item -> merged.putIfAbsent(item.url, item) }
                 } catch (e: Exception) {
                     error = e.message ?: error
-                    try {
-                        val qh = ServiceList.YouTube.searchQHFactory.fromQuery("video populer terbaru")
-                        val info = SearchInfo.getInfo(ServiceList.YouTube, qh)
-                        items = info.relatedItems
-                        searchQuery = "video populer terbaru"
-                        nextPage = info.nextPage
-                        kioskExtractor = null
-                    } catch (_: Exception) { }
                 }
-            } else {
-                kioskExtractor = null
-                searchQuery = null
-                nextPage = null
             }
-            if (items.isNotEmpty()) runOnUiThread { showItems(items) }
-            else runOnUiThread { showError("Rekomendasi belum tersedia. Periksa koneksi internet. " + (error ?: "")) }
+
+            // Add current YouTube trending videos to keep the home feed varied
+            // when local watch history is short or related results are sparse.
+            try {
+                val ext = fetchKioskExtractor("Trending")
+                ext.fetchPage()
+                val page = ext.initialPage
+                trendExtractor = ext
+                trendNextPage = page.nextPage
+                page.items
+                    .filter { it !is ChannelInfoItem && it !is PlaylistInfoItem }
+                    .forEach { item -> merged.putIfAbsent(item.url, item) }
+            } catch (e: Exception) {
+                error = e.message ?: error
+            }
+
+            val items = merged.values.toList()
+            kioskExtractor = trendExtractor
+            searchQuery = null
+            nextPage = trendNextPage
+
+            if (items.isNotEmpty()) {
+                runOnUiThread { showItems(items) }
+            } else {
+                runOnUiThread {
+                    showError("Beranda belum bisa dimuat. Periksa koneksi internet atau coba lagi. " + (error ?: ""))
+                }
+            }
         }
     }
     private fun markActive(tabs: List<TextView>, active: TextView) {
