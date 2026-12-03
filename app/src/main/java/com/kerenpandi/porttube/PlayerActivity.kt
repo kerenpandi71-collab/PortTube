@@ -157,6 +157,7 @@ class PlayerActivity : PipActivity() {
                     setupPlayer(info)
                 }
             } catch (e: Exception) {
+                AppErrorLog.record(this@PlayerActivity, "Ekstraksi video", e.message ?: e.toString(), e)
                 error = e.message ?: e.toString()
             }
             error?.let { runOnUiThread { showError(it) } }
@@ -179,6 +180,7 @@ class PlayerActivity : PipActivity() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                AppErrorLog.record(this@PlayerActivity, "Pemutaran video", error.message ?: error.errorCodeName, error)
                 runOnUiThread {
                     progress.visibility = View.GONE
                     showError("Video gagal diputar (" + error.errorCodeName + "). Coba video lain atau muat ulang.")
