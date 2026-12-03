@@ -25,7 +25,8 @@ object PlayableVideoFilter {
             } else {
                 checked++
                 val playable = validationCache[item.url] ?: validate(item.url).also {
-                    validationCache[item.url] = it
+                    // Cache only positive results; temporary network failures can be retried later.
+                    if (it) validationCache[item.url] = true
                 }
                 if (!playable) rejected++
                 playable
