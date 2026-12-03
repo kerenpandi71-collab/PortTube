@@ -40,18 +40,19 @@ class CommentsActivity : AppCompatActivity() {
     ) { res ->
         val data = res.data
         if (res.resultCode == RESULT_OK && data != null) {
-            Identity.getAuthorizationClient(this)
-                .getAuthorizationResultFromIntent(data)
-                .addOnSuccessListener { r ->
-                    val token = r.accessToken
-                    val text = pendingCommentText
-                    if (token.isNullOrEmpty()) {
-                        toast("Login OK tapi token kosong")
-                    } else if (text != null) {
-                        postCommentNow(token, text)
-                    }
+            try {
+                val r = Identity.getAuthorizationClient(this)
+                    .getAuthorizationResultFromIntent(data)
+                val token = r.accessToken
+                val text = pendingCommentText
+                if (token.isNullOrEmpty()) {
+                    toast("Login OK tapi token kosong")
+                } else if (text != null) {
+                    postCommentNow(token, text)
                 }
-                .addOnFailureListener { toast("Login gagal: ${it.message}") }
+            } catch (e: Exception) {
+                toast("Login gagal: ${e.message}")
+            }
         } else {
             toast("Login dibatalkan")
         }
