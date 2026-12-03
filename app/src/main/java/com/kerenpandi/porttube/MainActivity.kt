@@ -294,13 +294,30 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            val playableItems = items?.let {
+            var playableItems = items?.let {
                 PlayableVideoFilter.filter(this@MainActivity, it, "Filter feed")
             }.orEmpty()
+
+            // If the kiosk supplied only unavailable videos, try a normal YouTube search.
+            if (playableItems.isEmpty() && kioskExtractor != null) {
+                kioskExtractor = null
+                try {
+                    val qh = ServiceList.YouTube.searchQHFactory.fromQuery(fallbackQuery)
+                    val searchInfo = SearchInfo.getInfo(ServiceList.YouTube, qh)
+                    searchQuery = fallbackQuery
+                    nextPage = searchInfo.nextPage
+                    playableItems = PlayableVideoFilter.filter(
+                        this@MainActivity, searchInfo.relatedItems, "Filter fallback feed"
+                    )
+                } catch (e: Exception) {
+                    error = e.message ?: error
+                }
+            }
+
             if (playableItems.isNotEmpty()) {
                 runOnUiThread { showItems(playableItems) }
             } else {
-                runOnUiThread { showError("Gagal memuat: ${error ?: "tidak ada video"}") }
+                runOnUiThread { showError("Tidak ada video yang lolos pemeriksaan pemutaran. ${error ?: ""}") }
             }
         }
     }
