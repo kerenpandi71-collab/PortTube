@@ -13,6 +13,7 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.common.Player
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.Page
@@ -51,7 +52,7 @@ class MainActivity : AppCompatActivity() {
                 val intent = Intent(this, ChannelActivity::class.java)
                 intent.putExtra(ChannelActivity.EXTRA_URL, item.url)
                 startActivity(intent)
-            } else {
+            } else if (item is StreamInfoItem) {
                 refreshRecommendationsOnResume = true
                 val intent = Intent(this, PlayerActivity::class.java)
                 intent.putExtra(PlayerActivity.EXTRA_URL, item.url)
@@ -172,7 +173,7 @@ class MainActivity : AppCompatActivity() {
                     )
                     val historyWeight = 6.0 - (recentHistory.indexOf(entry) * 0.8)
                     info.relatedItems
-                        .filter { it !is ChannelInfoItem && it !is PlaylistInfoItem && !watchedUrls.contains(it.url) }
+                        .filter { it is StreamInfoItem && !watchedUrls.contains(it.url) }
                         .forEach { item ->
                             merged.putIfAbsent(item.url, item)
                             recommendationScores[item.url] = (recommendationScores[item.url] ?: 0.0) + historyWeight
@@ -191,7 +192,7 @@ class MainActivity : AppCompatActivity() {
                 trendExtractor = ext
                 trendNextPage = page.nextPage
                 page.items
-                    .filter { it !is ChannelInfoItem && it !is PlaylistInfoItem && !watchedUrls.contains(it.url) }
+                    .filter { it is StreamInfoItem && !watchedUrls.contains(it.url) }
                     .forEach { item ->
                         merged.putIfAbsent(item.url, item)
                         recommendationScores[item.url] = (recommendationScores[item.url] ?: 0.0) + 2.0
