@@ -34,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     private var searchQuery: String? = null
     private var nextPage: Page? = null
     @Volatile private var loadingMore = false
+    private var refreshRecommendationsOnResume = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +52,7 @@ class MainActivity : AppCompatActivity() {
                 intent.putExtra(ChannelActivity.EXTRA_URL, item.url)
                 startActivity(intent)
             } else {
+                refreshRecommendationsOnResume = true
                 val intent = Intent(this, PlayerActivity::class.java)
                 intent.putExtra(PlayerActivity.EXTRA_URL, item.url)
                 intent.putExtra(PlayerActivity.EXTRA_TITLE, item.name)
@@ -103,6 +105,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (refreshRecommendationsOnResume) {
+            refreshRecommendationsOnResume = false
+            loadRecommendedFeed()
+        }
         val prefs = getSharedPreferences("porttube_player", MODE_PRIVATE)
         val container = findViewById<View>(R.id.mini_player_container)
         val miniView = findViewById<PlayerView>(R.id.mini_player_view)
@@ -155,6 +161,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 8, 0, 8)
             clipToPadding = false
             adapter = WatchHistoryAdapter(entries) { entry ->
+                refreshRecommendationsOnResume = true
                 val launch = Intent(this@MainActivity, PlayerActivity::class.java).apply {
                     putExtra(PlayerActivity.EXTRA_URL, entry.url)
                     putExtra(PlayerActivity.EXTRA_TITLE, entry.title)
