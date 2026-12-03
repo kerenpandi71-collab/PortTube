@@ -110,9 +110,9 @@ class PlayerActivity : AppCompatActivity() {
                 .setMimeType(MimeTypes.APPLICATION_M3U8)
                 .build()
             mediaSource = HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
-        } else if (!info.dashUrl.isNullOrEmpty()) {
+        } else if (!info.dashMpdUrl.isNullOrEmpty()) {
             mediaItem = MediaItem.Builder()
-                .setUri(info.dashUrl)
+                .setUri(info.dashMpdUrl)
                 .setMimeType(MimeTypes.APPLICATION_MPD)
                 .build()
             mediaSource = DashMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
