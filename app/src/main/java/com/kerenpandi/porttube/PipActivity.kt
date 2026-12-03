@@ -1,6 +1,7 @@
 package com.kerenpandi.porttube
 
 import android.app.PictureInPictureParams
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.util.Rational
@@ -40,11 +41,11 @@ open class PipActivity : AppCompatActivity() {
     }
 
     private fun enterVideoPip(): Boolean {
-        val activePlayer = PlayerHolder.current()
+        val activePlayer = PlayerHolder.current() ?: return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             isInPictureInPictureMode ||
             !packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE) ||
-            activePlayer?.playWhenReady != true ||
+            !activePlayer.playWhenReady ||
             activePlayer.playbackState == androidx.media3.common.Player.STATE_IDLE ||
             activePlayer.playbackState == androidx.media3.common.Player.STATE_ENDED
         ) return false
