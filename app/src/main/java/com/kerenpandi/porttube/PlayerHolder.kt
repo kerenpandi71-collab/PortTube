@@ -27,6 +27,8 @@ object PlayerHolder {
 
     fun current(): ExoPlayer? = player
 
+    fun session(): MediaSession? = session
+
     fun release() {
         session?.release()
         session = null

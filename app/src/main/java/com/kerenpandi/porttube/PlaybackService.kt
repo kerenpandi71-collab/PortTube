@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
 /**
@@ -15,16 +13,14 @@ import androidx.media3.session.MediaSessionService
 @UnstableApi
 class PlaybackService : MediaSessionService() {
 
-    private var mediaSession: MediaSession? = null
-
     override fun onCreate() {
         super.onCreate()
-        val player: ExoPlayer = PlayerHolder.get(this)
-        mediaSession = MediaSession.Builder(this, player).build()
+        // pastikan player + MediaSession sudah ada (dibuat sekali di PlayerHolder)
+        PlayerHolder.get(this)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
-        mediaSession
+        PlayerHolder.session()
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = mediaSession?.player
@@ -36,8 +32,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        mediaSession?.release()
-        mediaSession = null
+        // session dimiliki PlayerHolder, jangan di-release di sini
         super.onDestroy()
     }
 
