@@ -73,6 +73,9 @@ class MainActivity : AppCompatActivity() {
         })
 
         findViewById<TextView>(R.id.btn_history).setOnClickListener { showWatchHistory() }
+        findViewById<TextView>(R.id.btn_error_logs).setOnClickListener {
+            startActivity(Intent(this, ErrorLogActivity::class.java))
+        }
 
         val input = findViewById<EditText>(R.id.search_input)
         findViewById<TextView>(R.id.btn_search).setOnClickListener {
@@ -179,6 +182,7 @@ class MainActivity : AppCompatActivity() {
                             recommendationScores[item.url] = (recommendationScores[item.url] ?: 0.0) + historyWeight
                         }
                 } catch (e: Exception) {
+                    AppErrorLog.record(this@MainActivity, "Rekomendasi", e.message ?: e.toString(), e)
                     error = e.message ?: error
                 }
             }
@@ -244,6 +248,7 @@ class MainActivity : AppCompatActivity() {
                 val ordered = info.relatedItems.sortedBy { if (it is ChannelInfoItem) 0 else 1 }
                 runOnUiThread { showItems(ordered) }
             } catch (e: Exception) {
+                AppErrorLog.record(this@MainActivity, "Pencarian", e.message ?: e.toString(), e)
                 error = e.message ?: e.toString()
             }
             error?.let { runOnUiThread { showError("Gagal mencari: $it") } }
@@ -268,6 +273,7 @@ class MainActivity : AppCompatActivity() {
                     items = page.items
                 }
             } catch (e: Exception) {
+                AppErrorLog.record(this@MainActivity, "Feed", e.message ?: e.toString(), e)
                 error = e.message
             }
 
@@ -354,8 +360,8 @@ class MainActivity : AppCompatActivity() {
                         result = SearchInfo.getMoreItems(ServiceList.YouTube, qh, page)
                     }
                 }
-            } catch (_: Exception) {
-                // diabaikan: user bisa scroll lagi untuk mencoba ulang
+            } catch (e: Exception) {
+                AppErrorLog.record(this@MainActivity, "Muat halaman berikutnya", e.message ?: e.toString(), e)
             }
             runOnUiThread {
                 loadingMore = false

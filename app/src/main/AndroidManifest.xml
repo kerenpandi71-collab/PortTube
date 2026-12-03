@@ -54,6 +54,7 @@
             </intent-filter>
         </service>
         <activity android:name=".HistoryActivity" android:exported="false" />
+        <activity android:name=".ErrorLogActivity" android:exported="false" />
 
         <activity
             android:name=".ChannelActivity"
