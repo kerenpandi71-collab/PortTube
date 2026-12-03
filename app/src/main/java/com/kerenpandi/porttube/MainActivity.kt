@@ -9,6 +9,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.media3.ui.PlayerView
+import androidx.media3.common.Player
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
@@ -92,6 +94,46 @@ class MainActivity : AppCompatActivity() {
 
         markActive(tabs, tabTrending)
         setFeed("Trending", "trending")
+    }
+
+
+    override fun onResume() {
+        super.onResume()
+        val prefs = getSharedPreferences("porttube_player", MODE_PRIVATE)
+        val container = findViewById<View>(R.id.mini_player_container)
+        val miniView = findViewById<PlayerView>(R.id.mini_player_view)
+        val visible = prefs.getBoolean("mini_player_visible", false)
+        val activePlayer = PlayerHolder.current()
+        if (visible && activePlayer != null &&
+            activePlayer.playbackState != Player.STATE_IDLE &&
+            activePlayer.playbackState != Player.STATE_ENDED
+        ) {
+            container.visibility = View.VISIBLE
+            miniView.player = activePlayer
+            findViewById<TextView>(R.id.mini_player_title).text =
+                prefs.getString("video_title", "Sedang diputar")
+            findViewById<TextView>(R.id.mini_player_expand).setOnClickListener {
+                val url = prefs.getString("video_url", null) ?: return@setOnClickListener
+                val title = prefs.getString("video_title", "")
+                prefs.edit().putBoolean("mini_player_visible", false).apply()
+                miniView.player = null
+                startActivity(Intent(this, PlayerActivity::class.java).apply {
+                    putExtra(PlayerActivity.EXTRA_URL, url)
+                    putExtra(PlayerActivity.EXTRA_TITLE, title)
+                })
+            }
+            findViewById<TextView>(R.id.mini_player_close).setOnClickListener {
+                prefs.edit().putBoolean("mini_player_visible", false).apply()
+                miniView.player = null
+                activePlayer.stop()
+                PlaybackService.stop(this)
+                container.visibility = View.GONE
+            }
+        } else {
+            container.visibility = View.GONE
+            miniView.player = null
+            if (visible) prefs.edit().putBoolean("mini_player_visible", false).apply()
+        }
     }
 
     private fun markActive(tabs: List<TextView>, active: TextView) {
