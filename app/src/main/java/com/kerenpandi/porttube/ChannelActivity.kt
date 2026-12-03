@@ -159,10 +159,12 @@ class ChannelActivity : AppCompatActivity() {
         val url = channelUrl ?: return
         if (isSubscribed(url)) {
             subscribeBtn.text = "DISUBSCRIBE"
-            subscribeBtn.setBackgroundColor(getColor(R.color.surface))
+            subscribeBtn.setBackgroundResource(R.drawable.bg_btn_dark)
+            subscribeBtn.setTextColor(getColor(R.color.text_primary))
         } else {
             subscribeBtn.text = "SUBSCRIBE"
-            subscribeBtn.setBackgroundColor(getColor(R.color.accent))
+            subscribeBtn.setBackgroundResource(R.drawable.bg_btn_red)
+            subscribeBtn.setTextColor(getColor(android.R.color.white))
         }
     }
 

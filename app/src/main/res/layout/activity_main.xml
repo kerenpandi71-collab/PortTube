@@ -26,7 +26,7 @@
             android:layout_width="0dp"
             android:layout_height="40dp"
             android:layout_weight="1"
-            android:background="@color/surface"
+            android:background="@drawable/bg_search"
             android:hint="@string/hint_search"
             android:textColorHint="@color/text_secondary"
             android:textColor="@color/text_primary"
@@ -34,8 +34,8 @@
             android:imeOptions="actionSearch"
             android:inputType="text"
             android:maxLines="1"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp" />
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp" />
 
         <TextView
             android:id="@+id/btn_search"
@@ -61,13 +61,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/tab_trending"
-            android:textColor="@color/text_primary"
-            android:textSize="14sp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:background="@color/surface" />
+            android:textColor="@color/bg"
+            android:textStyle="bold"
+            android:textSize="13sp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="7dp"
+            android:paddingBottom="7dp"
+            android:background="@drawable/bg_chip_active" />
 
         <TextView
             android:id="@+id/tab_music"
@@ -75,13 +76,13 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:text="@string/tab_music"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:background="@color/surface" />
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="7dp"
+            android:paddingBottom="7dp"
+            android:background="@drawable/bg_chip" />
 
         <TextView
             android:id="@+id/tab_subs"
@@ -89,13 +90,13 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:text="@string/tab_subs"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:background="@color/surface" />
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="7dp"
+            android:paddingBottom="7dp"
+            android:background="@drawable/bg_chip" />
 
         <TextView
             android:id="@+id/tab_gaming"
@@ -103,13 +104,13 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:text="@string/tab_gaming"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:background="@color/surface" />
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="7dp"
+            android:paddingBottom="7dp"
+            android:background="@drawable/bg_chip" />
     </LinearLayout>
 
     <FrameLayout
@@ -127,6 +128,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:indeterminateTint="@color/accent"
             android:visibility="gone" />
 
         <TextView

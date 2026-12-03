@@ -96,9 +96,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun markActive(tabs: List<TextView>, active: TextView) {
         for (t in tabs) {
-            t.setTextColor(
-                if (t == active) getColor(R.color.text_primary) else getColor(R.color.text_secondary)
-            )
+            if (t == active) {
+                t.setBackgroundResource(R.drawable.bg_chip_active)
+                t.setTextColor(getColor(R.color.bg))
+            } else {
+                t.setBackgroundResource(R.drawable.bg_chip)
+                t.setTextColor(getColor(R.color.text_primary))
+            }
         }
     }
 
