@@ -85,17 +85,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         val tabTrending = findViewById<TextView>(R.id.tab_trending)
+        val tabRecommended = findViewById<TextView>(R.id.tab_recommended)
         val tabMusic = findViewById<TextView>(R.id.tab_music)
         val tabSubs = findViewById<TextView>(R.id.tab_subs)
         val tabGaming = findViewById<TextView>(R.id.tab_gaming)
-        val tabs = listOf(tabTrending, tabMusic, tabSubs, tabGaming)
+        val tabs = listOf(tabRecommended, tabTrending, tabMusic, tabSubs, tabGaming)
+        tabRecommended.setOnClickListener { markActive(tabs, tabRecommended); loadRecommendedFeed() }
         tabTrending.setOnClickListener { markActive(tabs, tabTrending); setFeed("Trending", "trending") }
         tabMusic.setOnClickListener { markActive(tabs, tabMusic); setFeed("trending_music", "musik terbaru") }
         tabSubs.setOnClickListener { markActive(tabs, tabSubs); loadSubscriptions() }
         tabGaming.setOnClickListener { markActive(tabs, tabGaming); setFeed("trending_gaming", "gaming terbaru") }
 
-        markActive(tabs, tabTrending)
-        setFeed("Trending", "trending")
+        markActive(tabs, tabRecommended)
+        loadRecommendedFeed()
     }
 
 
@@ -143,54 +145,88 @@ class MainActivity : AppCompatActivity() {
         if (entries.isEmpty()) {
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle("Riwayat tontonan")
-                .setMessage("Belum ada video yang ditonton.")
+                .setMessage("Video yang kamu tonton akan muncul di sini.")
                 .setPositiveButton("Tutup", null)
                 .show()
             return
         }
-        fun time(ms: Long): String {
-            val total = (ms / 1000L).coerceAtLeast(0L)
-            return "%d:%02d".format(total / 60L, total % 60L)
-        }
-        val labels = entries.map { entry ->
-            val progress = if (entry.durationMs > 0L) {
-                " • " + ((entry.positionMs * 100L / entry.durationMs).coerceIn(0L, 100L)) + "%"
-            } else ""
-            entry.title + "\n" + time(entry.positionMs) +
-                (if (entry.durationMs > 0L) " / " + time(entry.durationMs) else "") + progress
-        }.toTypedArray()
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Riwayat tontonan")
-            .setItems(labels) { dialog, index ->
-                val entry = entries[index]
-                dialog.dismiss()
-                window.decorView.post {
-                    if (!isFinishing && !isDestroyed) {
-                        val launch = Intent(this@MainActivity, PlayerActivity::class.java).apply {
-                            putExtra(PlayerActivity.EXTRA_URL, entry.url)
-                            putExtra(PlayerActivity.EXTRA_TITLE, entry.title)
-                            putExtra(PlayerActivity.EXTRA_RESUME_POSITION, entry.positionMs)
-                            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                        }
-                        try {
-                            startActivity(launch)
-                        } catch (_: RuntimeException) {
-                            android.widget.Toast.makeText(this@MainActivity, "Gagal membuka video. Coba lagi.", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    }
+        val list = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            setPadding(0, 8, 0, 8)
+            clipToPadding = false
+            adapter = WatchHistoryAdapter(entries) { entry ->
+                val launch = Intent(this@MainActivity, PlayerActivity::class.java).apply {
+                    putExtra(PlayerActivity.EXTRA_URL, entry.url)
+                    putExtra(PlayerActivity.EXTRA_TITLE, entry.title)
+                    putExtra(PlayerActivity.EXTRA_RESUME_POSITION, entry.positionMs)
                 }
+                startActivity(launch)
             }
-            .setNeutralButton("Hapus riwayat") { _, _ ->
+        }
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Riwayat tontonan")
+            .setView(list)
+            .setPositiveButton("Selesai", null)
+            .setNeutralButton("Hapus riwayat", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setMessage("Hapus semua riwayat tontonan?")
+                    .setTitle("Hapus riwayat tontonan?")
+                    .setMessage("Semua riwayat dan posisi terakhir video akan dihapus.")
                     .setNegativeButton("Batal", null)
-                    .setPositiveButton("Hapus") { _, _ -> WatchHistory.clear(this) }
-                    .show()
+                    .setPositiveButton("Hapus") { _, _ ->
+                        WatchHistory.clear(this)
+                        dialog.dismiss()
+                        android.widget.Toast.makeText(this, "Riwayat dihapus", android.widget.Toast.LENGTH_SHORT).show()
+                    }.show()
             }
-            .setNegativeButton("Tutup", null)
-            .show()
+        }
+        dialog.show()
     }
 
+    private fun loadRecommendedFeed() {
+        setLoading(true)
+        executor.execute {
+            var items: List<InfoItem> = emptyList()
+            var error: String? = null
+            val last = WatchHistory.get(this).firstOrNull()
+            if (last != null) {
+                try {
+                    val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(ServiceList.YouTube, last.url)
+                    items = info.relatedItems.filter { it !is ChannelInfoItem && it !is PlaylistInfoItem }
+                } catch (e: Exception) {
+                    error = e.message
+                }
+            }
+            if (items.isEmpty()) {
+                try {
+                    val ext = fetchKioskExtractor("Trending")
+                    ext.fetchPage()
+                    items = ext.initialPage.items
+                    kioskExtractor = ext
+                    nextPage = ext.initialPage.nextPage
+                    searchQuery = null
+                } catch (e: Exception) {
+                    error = e.message ?: error
+                    try {
+                        val qh = ServiceList.YouTube.searchQHFactory.fromQuery("video populer terbaru")
+                        val info = SearchInfo.getInfo(ServiceList.YouTube, qh)
+                        items = info.relatedItems
+                        searchQuery = "video populer terbaru"
+                        nextPage = info.nextPage
+                        kioskExtractor = null
+                    } catch (_: Exception) { }
+                }
+            } else {
+                kioskExtractor = null
+                searchQuery = null
+                nextPage = null
+            }
+            if (items.isNotEmpty()) runOnUiThread { showItems(items) }
+            else runOnUiThread { showError("Rekomendasi belum tersedia. Periksa koneksi internet. " + (error ?: "")) }
+        }
+    }
     private fun markActive(tabs: List<TextView>, active: TextView) {
         for (t in tabs) {
             if (t == active) {
