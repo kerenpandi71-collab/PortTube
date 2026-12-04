@@ -67,6 +67,17 @@
             android:textSize="14sp"
             android:padding="10dp"
             android:background="?attr/selectableItemBackground" />
+
+        <TextView
+            android:id="@+id/btn_view_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Desktop"
+            android:textColor="@color/accent"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:padding="8dp"
+            android:background="?attr/selectableItemBackground" />
     </LinearLayout>
 
     <LinearLayout
