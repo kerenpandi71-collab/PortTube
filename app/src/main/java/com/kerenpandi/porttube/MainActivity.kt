@@ -16,6 +16,7 @@ import android.text.TextWatcher
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.media3.ui.PlayerView
 import androidx.media3.common.Player
@@ -42,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var suggestionRequestId = 0
     private lateinit var searchInput: EditText
     private lateinit var suggestionsContainer: LinearLayout
+    private var isDesktopMode = false
     private val exportSubscriptions = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) try {
             contentResolver.openOutputStream(uri)?.use { it.write(SubscriptionStore.exportJson(this).toByteArray(Charsets.UTF_8)) }
@@ -66,7 +68,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        isDesktopMode = getSharedPreferences("porttube_ui", MODE_PRIVATE).getBoolean("desktop_mode", false)
+        setContentView(if (isDesktopMode) R.layout.activity_main_desktop else R.layout.activity_main)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -77,7 +80,7 @@ class MainActivity : AppCompatActivity() {
         progress = findViewById(R.id.progress)
         errorView = findViewById(R.id.tv_error)
 
-        adapter = VideoAdapter { item ->
+        adapter = VideoAdapter(isDesktopMode) { item ->
             if (item is PlaylistInfoItem) {
                 // playlist belum didukung, abaikan
             } else if (item is ChannelInfoItem) {
@@ -92,7 +95,7 @@ class MainActivity : AppCompatActivity() {
                 startActivity(intent)
             }
         }
-        rv.layoutManager = LinearLayoutManager(this)
+        rv.layoutManager = if (isDesktopMode) GridLayoutManager(this, desktopSpanCount()) else LinearLayoutManager(this)
         rv.adapter = adapter
 
         // infinite scroll: muat halaman berikutnya saat mendekati bawah daftar
@@ -105,6 +108,11 @@ class MainActivity : AppCompatActivity() {
         })
 
         findViewById<TextView>(R.id.btn_history).setOnClickListener { showWatchHistory() }
+        findViewById<TextView>(R.id.btn_view_mode).setOnClickListener {
+            getSharedPreferences("porttube_ui", MODE_PRIVATE).edit()
+                .putBoolean("desktop_mode", !isDesktopMode).apply()
+            recreate()
+        }
         findViewById<TextView>(R.id.btn_error_logs).setOnClickListener {
             startActivity(Intent(this, ErrorLogActivity::class.java))
         }
@@ -191,6 +199,15 @@ class MainActivity : AppCompatActivity() {
             container.visibility = View.GONE
             miniView.player = null
             if (visible) prefs.edit().putBoolean("mini_player_visible", false).apply()
+        }
+    }
+
+    private fun desktopSpanCount(): Int {
+        val widthDp = resources.configuration.screenWidthDp
+        return when {
+            widthDp >= 1200 -> 4
+            widthDp >= 800 -> 3
+            else -> 2
         }
     }
 
@@ -321,7 +338,8 @@ class MainActivity : AppCompatActivity() {
                         ) return@runOnUiThread
                         showSuggestions(suggestions)
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    AppErrorLog.record(this@MainActivity, "Saran pencarian", e.message ?: e.toString(), e)
                     runOnUiThread {
                         if (requestId == suggestionRequestId) {
                             suggestionsContainer.visibility = View.GONE
@@ -377,6 +395,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         suggestionsContainer.visibility = View.VISIBLE
+        suggestionsContainer.bringToFront()
     }
 
     private fun hideSuggestions() {
