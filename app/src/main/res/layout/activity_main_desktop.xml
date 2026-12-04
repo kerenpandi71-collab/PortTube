@@ -79,6 +79,16 @@
                 android:background="?attr/selectableItemBackground" />
 
             <TextView
+                android:id="@+id/btn_favorites"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="★ Favorit"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/header_btn_text_size"
+                android:padding="@dimen/header_btn_padding"
+                android:background="?attr/selectableItemBackground" />
+
+            <TextView
                 android:id="@+id/btn_error_logs"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">PortTube</string>
     <string name="media_playback_channel">Pemutaran media</string>
+    <string name="download_channel">Unduhan video</string>
     <string name="hint_search">Cari di YouTube</string>
     <string name="search">Cari</string>
     <string name="tab_trending">Beranda</string>

@@ -144,6 +144,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         findViewById<TextView>(R.id.btn_history).setOnClickListener { showWatchHistory() }
+        findViewById<TextView>(R.id.btn_favorites).setOnClickListener { showFavorites() }
         findViewById<TextView>(R.id.btn_error_logs).setOnClickListener {
             startActivity(Intent(this, ErrorLogActivity::class.java))
         }
@@ -252,6 +253,10 @@ class MainActivity : AppCompatActivity() {
     private fun showWatchHistory() {
         refreshRecommendationsOnResume = true
         startActivity(Intent(this, HistoryActivity::class.java))
+    }
+
+    private fun showFavorites() {
+        startActivity(Intent(this, FavoritesActivity::class.java))
     }
 
     private fun hideChannelBar() {

@@ -63,7 +63,9 @@ class PlayerActivity : PipActivity() {
     private lateinit var btnLike: TextView
     private lateinit var btnSubscribe: TextView
     private lateinit var btnQuality: TextView
+    private lateinit var btnAutoplay: TextView
     private var currentInfo: StreamInfo? = null
+    private var relatedForAutoplay: List<org.schabi.newpipe.extractor.stream.StreamInfoItem> = emptyList()
     private var selectedHeight = -1
     private var fullscreenController: PlayerFullscreenController? = null
     private var gestureController: PlayerGestureController? = null
@@ -123,8 +125,12 @@ class PlayerActivity : PipActivity() {
         btnLike = findViewById(R.id.btn_like)
         btnSubscribe = findViewById(R.id.btn_subscribe)
         btnQuality = findViewById(R.id.btn_quality)
+        btnAutoplay = findViewById(R.id.btn_autoplay)
+        btnAutoplay.setOnClickListener { toggleAutoplay() }
+        refreshAutoplayUi()
         btnLike.setOnClickListener { onLikeClicked() }
         findViewById<TextView>(R.id.btn_share).setOnClickListener { onShareClicked() }
+        findViewById<TextView>(R.id.btn_download).setOnClickListener { onDownloadClicked() }
         btnSubscribe.setOnClickListener { toggleSubscribe() }
         btnQuality.setOnClickListener { showQualityDialog() }
         findViewById<TextView>(R.id.btn_channel).setOnClickListener { openChannel() }
@@ -248,6 +254,7 @@ class PlayerActivity : PipActivity() {
                 if (playbackState == Player.STATE_ENDED) {
                     saveCurrentHistory()
                     PlaybackService.stop(this@PlayerActivity)
+                    runOnUiThread { autoplayNext() }
                 } else if (playbackState == Player.STATE_IDLE) {
                     PlaybackService.stop(this@PlayerActivity)
                 }
@@ -429,17 +436,29 @@ class PlayerActivity : PipActivity() {
         val active = player ?: return
         val url = videoUrl ?: return
         val position = if (active.playbackState == Player.STATE_ENDED) 0L else active.currentPosition
-        WatchHistory.save(this, url, titleView.text?.toString().orEmpty(), position,
-            active.duration.takeIf { it > 0L } ?: 0L,
-            active.mediaMetadata.artworkUri?.toString().orEmpty(),
-            active.mediaMetadata.artist?.toString().orEmpty())
+        val title = titleView.text?.toString().orEmpty()
+        val duration = active.duration.takeIf { it > 0L } ?: 0L
+        val thumbnail = active.mediaMetadata.artworkUri?.toString().orEmpty()
+        val artist = active.mediaMetadata.artist?.toString().orEmpty()
+        WatchHistory.save(this, url, title, position, duration, thumbnail, artist)
+        if (isLiked() && currentVideoId.isNotEmpty()) {
+            FavoriteStore.upsert(
+                this,
+                FavoriteEntry(
+                    videoId = currentVideoId,
+                    url = url,
+                    title = title,
+                    thumbnailUrl = thumbnail,
+                    uploaderName = artist,
+                    durationMs = duration
+                )
+            )
+        }
     }
-
-    private fun likePrefs() = getSharedPreferences("porttube_likes", MODE_PRIVATE)
 
     private fun isLiked(): Boolean {
         if (currentVideoId.isEmpty()) return false
-        return likePrefs().getStringSet("videos", emptySet())?.contains(currentVideoId) == true
+        return FavoriteStore.contains(this, currentVideoId)
     }
 
     private fun refreshLikeUi() {
@@ -449,12 +468,61 @@ class PlayerActivity : PipActivity() {
     private fun onLikeClicked() {
         val id = currentVideoId
         if (id.isEmpty()) { toast("Video belum siap"); return }
-        val saved = HashSet(likePrefs().getStringSet("videos", emptySet()) ?: emptySet())
-        val isNowSaved = if (saved.contains(id)) { saved.remove(id); false } else { saved.add(id); true }
-        likePrefs().edit().putStringSet("videos", saved).apply()
+        val info = currentInfo
+        val playerPrefs = getSharedPreferences("porttube_player", MODE_PRIVATE)
+        val entry = FavoriteEntry(
+            videoId = id,
+            url = videoUrl ?: "https://www.youtube.com/watch?v=$id",
+            title = info?.name ?: titleView.text?.toString().orEmpty()
+                .ifBlank { playerPrefs.getString("video_title", "") ?: id },
+            thumbnailUrl = info?.thumbnails?.maxByOrNull { it.height }?.url.orEmpty()
+                .ifBlank { playerPrefs.getString("video_thumbnail", "") ?: "" },
+            uploaderName = info?.uploaderName ?: playerPrefs.getString("video_artist", "") ?: "",
+            durationMs = player?.duration?.takeIf { it > 0L } ?: 0L
+        )
+        val isNowSaved = FavoriteStore.toggle(this, entry)
         refreshLikeUi()
         toast(if (isNowSaved) "Video disimpan ke Favorit PortTube" else "Video dihapus dari Favorit")
     }
+    private fun onDownloadClicked() {
+        val info = currentInfo
+        if (info == null) {
+            toast("Video belum siap")
+            return
+        }
+        val target = info.videoStreams
+            .filter { !it.content.isNullOrEmpty() && !it.isVideoOnly }
+            .maxByOrNull { it.height }
+        if (target == null) {
+            toast("Video ini tidak menyediakan format unduhan video+audio")
+            return
+        }
+        DownloadService.start(this, info.name, target.content ?: return)
+        toast("Unduhan dimulai (${target.height}p) — lihat notifikasi")
+    }
+
+    private fun autoplayPrefs() = getSharedPreferences("porttube_player", MODE_PRIVATE)
+
+    private fun refreshAutoplayUi() {
+        val enabled = autoplayPrefs().getBoolean("autoplay_enabled", true)
+        btnAutoplay.text = if (enabled) "🔁 Auto: Aktif" else "🔁 Auto: Putus"
+    }
+
+    private fun toggleAutoplay() {
+        val enabled = !autoplayPrefs().getBoolean("autoplay_enabled", true)
+        autoplayPrefs().edit().putBoolean("autoplay_enabled", enabled).apply()
+        refreshAutoplayUi()
+        toast(if (enabled) "Putar otomatis video berikutnya: aktif" else "Putar otomatis: mati")
+    }
+
+    private fun autoplayNext() {
+        if (!autoplayPrefs().getBoolean("autoplay_enabled", true)) return
+        val next = relatedForAutoplay
+            .firstOrNull { it.url.isNotEmpty() && it.url != videoUrl } ?: return
+        toast("Autoplay: " + next.name)
+        loadVideo(next.url)
+    }
+
     private fun onShareClicked() {
         val url = videoUrl ?: return
         val send = Intent(Intent.ACTION_SEND)
@@ -535,6 +603,7 @@ class PlayerActivity : PipActivity() {
             }
         }
         (rv.adapter as VideoAdapter).setItems(items)
+        relatedForAutoplay = items.filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>()
     }
 
     private fun showError(message: String) {
