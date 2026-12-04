@@ -48,8 +48,8 @@ class HistoryActivity : AppCompatActivity() {
                 .setPositiveButton("Hapus") { _, _ ->
                     WatchHistory.clear(this)
                     refreshHistory()
-                    Toast.makeText(this, "Riwayat dihapus", Toast.LENGTH_SHORT).let { GlassBlur.show(it) }
-                }.show()
+                    Toast.makeText(this, "Riwayat dihapus", Toast.LENGTH_SHORT).show()
+                }.let { GlassBlur.show(it) }
         }
         refreshHistory()
     }

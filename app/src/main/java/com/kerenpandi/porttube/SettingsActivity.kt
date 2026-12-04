@@ -86,10 +86,10 @@ class SettingsActivity : AppCompatActivity() {
                     .putInt("preferred_quality_height", height)
                     .apply()
                 refreshRows()
-                Toast.makeText(this, "Kualitas: " + (if (height > 0) "${height}p" else "Otomatis"), Toast.LENGTH_SHORT).let { GlassBlur.show(it) }
+                Toast.makeText(this, "Kualitas: " + (if (height > 0) "${height}p" else "Otomatis"), Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Batal", null)
-            .show()
+            .let { GlassBlur.show(it) }
     }
 
     private fun toggleAutoplay() {
@@ -112,9 +112,9 @@ class SettingsActivity : AppCompatActivity() {
                     .putInt("ui_scale", UiScale.OPTIONS[which])
                     .apply()
                 refreshRows()
-                Toast.makeText(this, "Skala disimpan, buka ulang halaman untuk menerapkan", Toast.LENGTH_LONG).let { GlassBlur.show(it) }
+                Toast.makeText(this, "Skala disimpan, buka ulang halaman untuk menerapkan", Toast.LENGTH_LONG).show()
             }
             .setNegativeButton("Batal", null)
-            .show()
+            .let { GlassBlur.show(it) }
     }
 }

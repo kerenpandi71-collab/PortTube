@@ -52,8 +52,8 @@ class FavoritesActivity : AppCompatActivity() {
                 .setPositiveButton("Hapus") { _, _ ->
                     FavoriteStore.clear(this)
                     refreshFavorites()
-                    Toast.makeText(this, "Favorit dihapus", Toast.LENGTH_SHORT).let { GlassBlur.show(it) }
-                }.show()
+                    Toast.makeText(this, "Favorit dihapus", Toast.LENGTH_SHORT).show()
+                }.let { GlassBlur.show(it) }
         }
         refreshFavorites()
     }

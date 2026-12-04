@@ -103,8 +103,8 @@ class ErrorLogActivity : AppCompatActivity() {
             .setPositiveButton("Bersihkan") { _, _ ->
                 AppErrorLog.clear(this)
                 refreshLogs()
-                Toast.makeText(this, "Log dibersihkan", Toast.LENGTH_SHORT).let { GlassBlur.show(it) }
+                Toast.makeText(this, "Log dibersihkan", Toast.LENGTH_SHORT).show()
             }
-            .show()
+            .let { GlassBlur.show(it) }
     }
 }
