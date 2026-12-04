@@ -91,7 +91,7 @@ class ChannelActivity : AppCompatActivity() {
                     findViewById<TextView>(R.id.tv_channel_name).text = info.name
                     val avatarView = findViewById<ImageView>(R.id.channel_avatar)
                     Glide.with(avatarView)
-                        .load(info.thumbnails.maxByOrNull { it.height }?.url ?: "")
+                        .load(info.avatars.maxByOrNull { it.height }?.url ?: "")
                         .circleCrop()
                         .placeholder(R.color.thumb_bg)
                         .into(avatarView)

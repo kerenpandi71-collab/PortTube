@@ -725,7 +725,7 @@ class MainActivity : AppCompatActivity() {
                         try {
                             val info = ChannelInfo.getInfo(ServiceList.YouTube, url)
                             name = info.name
-                            avatar = info.thumbnails.maxByOrNull { it.height }?.url ?: ""
+                            avatar = info.avatars.maxByOrNull { it.height }?.url ?: ""
                         } catch (_: Exception) {
                             // fallback ke nama dari feed di bawah
                         }
