@@ -219,12 +219,13 @@ class PlayerActivity : PipActivity() {
                     WatchHistory.save(this@PlayerActivity, url, info.name, resumePositionMs, 0L, info.thumbnails.maxByOrNull { it.height }?.url.orEmpty(), info.uploaderName)
                     // Start playback immediately; validate related videos in the background.
                     setupPlayer(info)
-                    if (executor.isShutdown || isFinishing || isDestroyed) return@execute
-                    executor.execute {
-                        val playableRelatedItems = PlayableVideoFilter.filter(
-                            this@PlayerActivity, info.relatedItems, "Filter video terkait"
-                        )
-                        runOnUiThread { setupRelated(playableRelatedItems) }
+                    if (!executor.isShutdown && !isFinishing && !isDestroyed) {
+                        executor.execute {
+                            val playableRelatedItems = PlayableVideoFilter.filter(
+                                this@PlayerActivity, info.relatedItems, "Filter video terkait"
+                            )
+                            runOnUiThread { setupRelated(playableRelatedItems) }
+                        }
                     }
                 }
             } catch (e: org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException) {
