@@ -1,6 +1,7 @@
 package com.kerenpandi.porttube
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.net.Uri
 import android.os.Handler
@@ -8,6 +9,7 @@ import android.os.Looper
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -56,6 +58,7 @@ class PlayerActivity : PipActivity() {
 
     private lateinit var btnLike: TextView
     private lateinit var btnSubscribe: TextView
+    private var fullscreenController: PlayerFullscreenController? = null
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,6 +76,25 @@ class PlayerActivity : PipActivity() {
         progress = findViewById(R.id.player_progress)
         errorView = findViewById(R.id.tv_player_error)
 
+        fullscreenController = PlayerFullscreenController(
+            activity = this,
+            root = findViewById<ConstraintLayout>(R.id.player_root),
+            playerView = playerView,
+            fullscreenButton = findViewById(R.id.btn_fullscreen),
+            rotateButton = findViewById(R.id.btn_rotate),
+            viewsHiddenInFullscreen = listOf(
+                findViewById(R.id.btn_minimize),
+                titleView,
+                metaView,
+                findViewById(R.id.action_row),
+                findViewById(R.id.btn_channel),
+                findViewById(R.id.tv_related_header),
+                findViewById(R.id.rv_related),
+                progress,
+                errorView
+            )
+        )
+
         btnLike = findViewById(R.id.btn_like)
         btnSubscribe = findViewById(R.id.btn_subscribe)
         btnLike.setOnClickListener { onLikeClicked() }
@@ -81,6 +103,17 @@ class PlayerActivity : PipActivity() {
         findViewById<TextView>(R.id.btn_channel).setOnClickListener { openChannel() }
 
         handleIntent(intent)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        fullscreenController?.onConfigurationChanged()
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onBackPressed() {
+        if (fullscreenController?.exitFullscreen() == true) return
+        super.onBackPressed()
     }
 
     override fun onNewIntent(intent: Intent) {
