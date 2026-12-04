@@ -16,6 +16,11 @@ import java.util.concurrent.Executors
 
 /** Read-only public comments through NewPipe Extractor. Posting requires an account and is intentionally omitted. */
 class CommentsActivity : AppCompatActivity() {
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(UiScale.apply(newBase))
+    }
+
     private lateinit var adapter: CommentAdapter
     private lateinit var rv: RecyclerView
     private lateinit var progress: View

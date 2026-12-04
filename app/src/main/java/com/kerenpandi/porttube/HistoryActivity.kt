@@ -10,6 +10,11 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
 class HistoryActivity : AppCompatActivity() {
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(UiScale.apply(newBase))
+    }
+
     private lateinit var list: RecyclerView
     private lateinit var empty: TextView
     private lateinit var historyAdapter: WatchHistoryAdapter

@@ -16,6 +16,11 @@ import java.util.concurrent.Executors
 
 class ChannelActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(UiScale.apply(newBase))
+    }
+
+
     private lateinit var adapter: VideoAdapter
     private lateinit var rv: RecyclerView
     private lateinit var progress: View

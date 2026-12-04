@@ -34,7 +34,15 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
-    private val LIVE_QUERIES = listOf("live", "live indonesia", "live stream")
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(UiScale.apply(newBase))
+    }
+
+
+    private val LIVE_QUERIES = listOf("live", "live indonesia", "live gaming", "esports live")
+    @Volatile private var liveMode = false
+    @Volatile private var liveFeedGeneration = 0
+    private val liveNextPages = LinkedHashMap<String, Page>()
 
     private lateinit var adapter: VideoAdapter
     private lateinit var rv: RecyclerView
@@ -125,6 +133,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.btn_error_logs).setOnClickListener {
             startActivity(Intent(this, ErrorLogActivity::class.java))
         }
+        findViewById<TextView>(R.id.btn_ui_scale).setOnClickListener { showScaleDialog() }
         findViewById<TextView>(R.id.btn_export_subs).setOnClickListener { exportSubscriptions.launch("porttube-subscriptions.json") }
         findViewById<TextView>(R.id.btn_import_subs).setOnClickListener { importSubscriptions.launch(arrayOf("application/json", "text/*")) }
 
@@ -222,6 +231,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadRecommendedFeed() {
         setLoading(true)
+        liveMode = false
         executor.execute {
             val merged = LinkedHashMap<String, InfoItem>()
             val recommendationScores = HashMap<String, Double>()
@@ -319,8 +329,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showScaleDialog() {
+        val labels = UiScale.OPTIONS.map { "$it%" }.toTypedArray()
+        val current = getSharedPreferences("porttube_ui", MODE_PRIVATE).getInt("ui_scale", 100)
+        val checked = UiScale.OPTIONS.indexOf(current).coerceAtLeast(0)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Skala tampilan (DPI UI)")
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                getSharedPreferences("porttube_ui", MODE_PRIVATE).edit()
+                    .putInt("ui_scale", UiScale.OPTIONS[which]).apply()
+                dialog.dismiss()
+                recreate()
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    private fun liveItems(items: List<InfoItem>): List<StreamInfoItem> =
+        items.filterIsInstance<StreamInfoItem>()
+            .filter { it.streamType == StreamType.LIVE_STREAM }
+
     private fun loadLiveFeed() {
         setLoading(true)
+        liveMode = true
+        liveFeedGeneration++
+        val generation = liveFeedGeneration
+        liveNextPages.clear()
         executor.execute {
             val merged = LinkedHashMap<String, InfoItem>()
             var error: String? = null
@@ -328,10 +362,12 @@ class MainActivity : AppCompatActivity() {
                 try {
                     val qh = ServiceList.YouTube.searchQHFactory.fromQuery(query)
                     val info = SearchInfo.getInfo(ServiceList.YouTube, qh)
-                    info.relatedItems.asSequence()
-                        .filterIsInstance<StreamInfoItem>()
-                        .filter { it.streamType == StreamType.LIVE_STREAM }
-                        .forEach { item -> merged.putIfAbsent(item.url, item) }
+                    info.nextPage?.let {
+                        if (generation == liveFeedGeneration) liveNextPages[query] = it
+                    }
+                    liveItems(info.relatedItems).forEach { item ->
+                        merged.putIfAbsent(item.url, item)
+                    }
                     if (merged.isNotEmpty()) {
                         val snapshot = merged.values.sortedByDescending {
                             (it as? StreamInfoItem)?.viewCount ?: -1L
@@ -351,6 +387,58 @@ class MainActivity : AppCompatActivity() {
                     showError("Tidak ada live stream yang sedang tayang. ${error ?: ""}")
                 }
             }
+        }
+    }
+
+    private fun loadMoreLive() {
+        if (liveNextPages.isEmpty()) return
+        loadingMore = true
+        val generation = liveFeedGeneration
+        executor.execute {
+            val pages = LinkedHashMap(liveNextPages)
+            val freshPages = LinkedHashMap<String, Page>()
+            val newItems = LinkedHashMap<String, InfoItem>()
+            for ((query, page) in pages) {
+                try {
+                    val qh = ServiceList.YouTube.searchQHFactory.fromQuery(query)
+                    val result = SearchInfo.getMoreItems(ServiceList.YouTube, qh, page)
+                    liveItems(result.items).forEach { item -> newItems.putIfAbsent(item.url, item) }
+                    if (result.hasNextPage()) freshPages[query] = result.nextPage
+                } catch (e: Exception) {
+                    AppErrorLog.record(this@MainActivity, "Muat live berikutnya", e.message ?: e.toString(), e)
+                }
+            }
+            runOnUiThread {
+                loadingMore = false
+                if (generation == liveFeedGeneration) {
+                    liveNextPages.clear()
+                    liveNextPages.putAll(freshPages)
+                }
+                if (newItems.isNotEmpty()) {
+                    adapter.addItems(newItems.values.sortedByDescending {
+                        (it as? StreamInfoItem)?.viewCount ?: -1L
+                    })
+                }
+            }
+        }
+    }
+
+    private fun startRecommendationSearchFallback() {
+        loadingMore = true
+        executor.execute {
+            try {
+                val qh = ServiceList.YouTube.searchQHFactory.fromQuery("video populer terbaru")
+                val info = SearchInfo.getInfo(ServiceList.YouTube, qh)
+                liveMode = false
+                kioskExtractor = null
+                searchQuery = "video populer terbaru"
+                nextPage = info.nextPage
+                val items = info.relatedItems
+                runOnUiThread { adapter.addItems(items) }
+            } catch (e: Exception) {
+                AppErrorLog.record(this@MainActivity, "Muat video berikutnya", e.message ?: e.toString(), e)
+            }
+            runOnUiThread { loadingMore = false }
         }
     }
 
@@ -476,6 +564,7 @@ class MainActivity : AppCompatActivity() {
     private fun doSearch(query: String) {
         if (query.isEmpty()) return
         setLoading(true)
+        liveMode = false
         executor.execute {
             var error: String? = null
             try {
@@ -498,6 +587,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setFeed(kioskId: String, fallbackQuery: String) {
         setLoading(true)
+        liveMode = false
         executor.execute {
             var items: List<InfoItem>? = null
             var error: String? = null
@@ -567,6 +657,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadSubscriptions() {
         setLoading(true)
+        liveMode = false
         val channels = SubscriptionStore.getAll(this)
         executor.execute {
             val merged = ArrayList<InfoItem>()
@@ -608,7 +699,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadMore() {
         if (loadingMore) return
-        val page = nextPage ?: return
+        if (liveMode) {
+            loadMoreLive()
+            return
+        }
+        val page = nextPage ?: run {
+            if (searchQuery == null && kioskExtractor == null) startRecommendationSearchFallback()
+            return
+        }
         loadingMore = true
         executor.execute {
             var result: ListExtractor.InfoItemsPage<InfoItem>? = null

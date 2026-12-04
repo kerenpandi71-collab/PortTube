@@ -13,6 +13,11 @@ import java.util.IdentityHashMap
 /** Explicit system-PiP mode. It is never entered automatically on Home/Back. */
 open class PipActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(UiScale.apply(newBase))
+    }
+
+
     private val savedVisibility = IdentityHashMap<View, Int>()
 
     fun minimizeToPip(view: View) {

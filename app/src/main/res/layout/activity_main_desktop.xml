@@ -19,14 +19,28 @@
             android:paddingEnd="8dp"
             android:background="@color/surface">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="PortTube"
-                android:textColor="@color/accent"
-                android:textStyle="bold"
-                android:textSize="@dimen/app_title_size"
-                android:paddingEnd="16dp" />
+                android:orientation="horizontal"
+                android:paddingEnd="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Port"
+                    android:textColor="@color/accent"
+                    android:textStyle="bold"
+                    android:textSize="@dimen/app_title_size" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Tube"
+                    android:textColor="@color/text_primary"
+                    android:textStyle="bold"
+                    android:textSize="@dimen/app_title_size" />
+            </LinearLayout>
 
             <EditText
                 android:id="@+id/search_input"
@@ -70,6 +84,17 @@
                 android:layout_height="wrap_content"
                 android:text="Log"
                 android:textColor="@color/text_primary"
+                android:textSize="@dimen/header_btn_text_size"
+                android:padding="@dimen/header_btn_padding"
+                android:background="?attr/selectableItemBackground" />
+
+            <TextView
+                android:id="@+id/btn_ui_scale"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Aa"
+                android:textColor="@color/text_primary"
+                android:textStyle="bold"
                 android:textSize="@dimen/header_btn_text_size"
                 android:padding="@dimen/header_btn_padding"
                 android:background="?attr/selectableItemBackground" />
