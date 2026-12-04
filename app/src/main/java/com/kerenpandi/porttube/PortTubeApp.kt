@@ -23,12 +23,14 @@ class PortTubeApp : Application() {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        val request = PeriodicWorkRequestBuilder<SubscriptionNotificationWorker>(12, TimeUnit.HOURS)
+        // Interval minimum WorkManager = 15 menit; pakai UPDATE agar perubahan
+        // jadwal diterapkan tanpa membatalkan siklus yang sedang berjalan.
+        val request = PeriodicWorkRequestBuilder<SubscriptionNotificationWorker>(15, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "porttube_subscription_notifications",
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             request
         )
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
