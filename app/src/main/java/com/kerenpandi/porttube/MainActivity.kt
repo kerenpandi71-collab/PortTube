@@ -6,6 +6,13 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.LinearLayout
+import android.os.Handler
+import android.os.Looper
+import android.view.inputmethod.InputMethodManager
+import android.content.Context
+import android.text.Editable
+import android.text.TextWatcher
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -30,6 +37,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progress: View
     private lateinit var errorView: TextView
     private val executor = Executors.newSingleThreadExecutor()
+    private val suggestionExecutor = Executors.newSingleThreadExecutor()
+    private val suggestionHandler = Handler(Looper.getMainLooper())
+    @Volatile private var suggestionRequestId = 0
+    private lateinit var searchInput: EditText
+    private lateinit var suggestionsContainer: LinearLayout
     private val exportSubscriptions = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) try {
             contentResolver.openOutputStream(uri)?.use { it.write(SubscriptionStore.exportJson(this).toByteArray(Charsets.UTF_8)) }
@@ -99,13 +111,22 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.btn_export_subs).setOnClickListener { exportSubscriptions.launch("porttube-subscriptions.json") }
         findViewById<TextView>(R.id.btn_import_subs).setOnClickListener { importSubscriptions.launch(arrayOf("application/json", "text/*")) }
 
-        val input = findViewById<EditText>(R.id.search_input)
+        searchInput = findViewById(R.id.search_input)
+        suggestionsContainer = findViewById(R.id.search_suggestions)
+        searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                scheduleSuggestions(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
         findViewById<TextView>(R.id.btn_search).setOnClickListener {
-            doSearch(input.text.toString().trim())
+            hideSuggestions()
+            doSearch(searchInput.text.toString().trim())
         }
-        input.setOnEditorActionListener { _, actionId, _ ->
+        searchInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                doSearch(input.text.toString().trim())
+                hideSuggestions()\n                doSearch(searchInput.text.toString().trim())
                 true
             } else {
                 false
@@ -268,6 +289,111 @@ class MainActivity : AppCompatActivity() {
                 t.setTextColor(getColor(R.color.text_primary))
             }
         }
+    }
+
+
+    private fun scheduleSuggestions(rawQuery: String) {
+        suggestionHandler.removeCallbacksAndMessages(null)
+        val requestId = ++suggestionRequestId
+        val query = rawQuery.trim()
+        if (query.length < 2) {
+            suggestionsContainer.visibility = View.GONE
+            suggestionsContainer.removeAllViews()
+            return
+        }
+
+        suggestionHandler.postDelayed({
+            suggestionExecutor.execute {
+                try {
+                    val suggestions = ServiceList.YouTube.getSuggestionExtractor()
+                        .suggestionList(query)
+                        .asSequence()
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() && !it.equals(query, ignoreCase = true) }
+                        .distinct()
+                        .take(6)
+                        .toList()
+
+                    runOnUiThread {
+                        if (requestId != suggestionRequestId ||
+                            searchInput.text.toString().trim() != query
+                        ) return@runOnUiThread
+                        showSuggestions(suggestions)
+                    }
+                } catch (_: Exception) {
+                    runOnUiThread {
+                        if (requestId == suggestionRequestId) {
+                            suggestionsContainer.visibility = View.GONE
+                            suggestionsContainer.removeAllViews()
+                        }
+                    }
+                }
+            }
+        }, 350L)
+    }
+
+    private fun showSuggestions(suggestions: List<String>) {
+        suggestionsContainer.removeAllViews()
+        if (suggestions.isEmpty()) {
+            suggestionsContainer.visibility = View.GONE
+            return
+        }
+
+        suggestions.forEachIndexed { index, suggestion ->
+            val row = TextView(this).apply {
+                text = "⌕   $suggestion"
+                textSize = 14f
+                setTextColor(getColor(R.color.text_primary))
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(14), 0, dp(14), 0)
+                minHeight = dp(44)
+                isSingleLine = true
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                background = android.util.TypedValue().let {
+                    val out = android.util.TypedValue()
+                    theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
+                    androidx.core.content.ContextCompat.getDrawable(this@MainActivity, out.resourceId)
+                }
+                setOnClickListener {
+                    hideSuggestions()
+                    searchInput.setText(suggestion)
+                    searchInput.setSelection(searchInput.text.length)
+                    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                    imm.hideSoftInputFromWindow(searchInput.windowToken, 0)
+                    doSearch(suggestion)
+                }
+            }
+            suggestionsContainer.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
+            ))
+            if (index < suggestions.lastIndex) {
+                val divider = View(this).apply {
+                    setBackgroundColor(getColor(R.color.divider))
+                }
+                suggestionsContainer.addView(divider, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
+                ))
+            }
+        }
+        suggestionsContainer.visibility = View.VISIBLE
+    }
+
+    private fun hideSuggestions() {
+        suggestionRequestId++
+        suggestionHandler.removeCallbacksAndMessages(null)
+        if (::suggestionsContainer.isInitialized) {
+            suggestionsContainer.visibility = View.GONE
+            suggestionsContainer.removeAllViews()
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        suggestionHandler.removeCallbacksAndMessages(null)
+        suggestionExecutor.shutdownNow()
+        executor.shutdown()
+        super.onDestroy()
     }
 
     private fun doSearch(query: String) {
