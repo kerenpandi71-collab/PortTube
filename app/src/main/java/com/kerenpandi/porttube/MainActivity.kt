@@ -368,7 +368,7 @@ class MainActivity : AppCompatActivity() {
             ))
             if (index < suggestions.lastIndex) {
                 val divider = View(this).apply {
-                    setBackgroundColor(getColor(R.color.divider))
+                    setBackgroundColor(0xFF333333.toInt())
                 }
                 suggestionsContainer.addView(divider, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
