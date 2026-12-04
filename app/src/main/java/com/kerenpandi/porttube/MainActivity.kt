@@ -126,7 +126,8 @@ class MainActivity : AppCompatActivity() {
         }
         searchInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                hideSuggestions()\n                doSearch(searchInput.text.toString().trim())
+                hideSuggestions()
+                doSearch(searchInput.text.toString().trim())
                 true
             } else {
                 false
