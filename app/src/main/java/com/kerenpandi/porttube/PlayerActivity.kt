@@ -94,10 +94,12 @@ class PlayerActivity : PipActivity() {
                 else playerView.showController()
             }
         )
-        playerView.setControllerVisibilityListener { visibility ->
-            findViewById<View>(R.id.player_gesture_overlay).visibility =
-                if (visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
+        playerView.setControllerVisibilityListener(object : PlayerView.ControllerVisibilityListener {
+            override fun onVisibilityChanged(visibility: Int) {
+                findViewById<View>(R.id.player_gesture_overlay).visibility =
+                    if (visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
+        })
 
         fullscreenController = PlayerFullscreenController(
             activity = this,
