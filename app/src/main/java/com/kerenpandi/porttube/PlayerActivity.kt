@@ -24,13 +24,16 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.VideoStream
 import java.util.concurrent.Executors
 
 @UnstableApi
@@ -59,6 +62,9 @@ class PlayerActivity : PipActivity() {
 
     private lateinit var btnLike: TextView
     private lateinit var btnSubscribe: TextView
+    private lateinit var btnQuality: TextView
+    private var currentInfo: StreamInfo? = null
+    private var selectedHeight = -1
     private var fullscreenController: PlayerFullscreenController? = null
 
 
@@ -98,9 +104,11 @@ class PlayerActivity : PipActivity() {
 
         btnLike = findViewById(R.id.btn_like)
         btnSubscribe = findViewById(R.id.btn_subscribe)
+        btnQuality = findViewById(R.id.btn_quality)
         btnLike.setOnClickListener { onLikeClicked() }
         findViewById<TextView>(R.id.btn_share).setOnClickListener { onShareClicked() }
         btnSubscribe.setOnClickListener { toggleSubscribe() }
+        btnQuality.setOnClickListener { showQualityDialog() }
         findViewById<TextView>(R.id.btn_channel).setOnClickListener { openChannel() }
 
         handleIntent(intent)
@@ -207,6 +215,9 @@ class PlayerActivity : PipActivity() {
 
     private fun setupPlayer(info: StreamInfo) {
         autoRetryCount = 0
+        currentInfo = info
+        selectedHeight = getSharedPreferences("porttube_player", MODE_PRIVATE)
+            .getInt("preferred_quality_height", -1)
         player = PlayerHolder.get(this)
         playerView.player = player
         // hapus listener lama supaya tidak menumpuk di player singleton
@@ -269,17 +280,39 @@ class PlayerActivity : PipActivity() {
 
         // Prioritaskan stream progressive yang sudah membawa audio karena paling
         // kompatibel dengan ExoPlayer. HLS/DASH dipakai sebagai fallback (mis. live).
-        val progressive = info.videoStreams
-            .filter { !it.isVideoOnly && !it.content.isNullOrEmpty() }
-            .maxByOrNull { it.height }
+        // Kualitas pilihan pengguna dihormati bila tersedia; resolusi di atas
+        // progressive digabung dengan audio terbaik lewat MergingMediaSource.
+        val target = resolveTargetStream(
+            info.videoStreams.filter { !it.content.isNullOrEmpty() }
+        )
 
-        if (progressive != null) {
+        if (target != null) {
             mediaItem = MediaItem.Builder()
-                .setUri(progressive.content)
+                .setUri(target.content)
                 .setMediaMetadata(mediaMetadata)
                 .build()
-            mediaSource = ProgressiveMediaSource.Factory(dataSourceFactory)
+            val videoSource = ProgressiveMediaSource.Factory(dataSourceFactory)
                 .createMediaSource(mediaItem)
+            mediaSource = if (target.isVideoOnly) {
+                val audioStream = info.audioStreams
+                    .filter { !it.content.isNullOrEmpty() }
+                    .maxByOrNull { it.averageBitrate }
+                if (audioStream != null) {
+                    val audioItem = MediaItem.Builder()
+                        .setUri(audioStream.content)
+                        .build()
+                    MergingMediaSource(
+                        videoSource,
+                        ProgressiveMediaSource.Factory(dataSourceFactory)
+                            .createMediaSource(audioItem)
+                    )
+                } else {
+                    videoSource
+                }
+            } else {
+                videoSource
+            }
+            btnQuality.text = if (selectedHeight > 0) "⚙ ${target.height}p" else "⚙ Otomatis"
         } else if (!info.hlsUrl.isNullOrEmpty()) {
             mediaItem = MediaItem.Builder()
                 .setUri(info.hlsUrl)
@@ -287,6 +320,7 @@ class PlayerActivity : PipActivity() {
                 .setMediaMetadata(mediaMetadata)
                 .build()
             mediaSource = HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+            btnQuality.text = "⚙ Otomatis"
         } else if (!info.dashMpdUrl.isNullOrEmpty()) {
             mediaItem = MediaItem.Builder()
                 .setUri(info.dashMpdUrl)
@@ -298,6 +332,7 @@ class PlayerActivity : PipActivity() {
             showError("Tidak ada stream video yang kompatibel untuk diputar")
             return
         }
+        btnQuality.visibility = View.VISIBLE
 
         player?.setMediaSource(mediaSource)
         player?.prepare()
@@ -308,6 +343,57 @@ class PlayerActivity : PipActivity() {
         historyHandler.removeCallbacks(historySaver)
         historyHandler.postDelayed(historySaver, 5000L)
         PlaybackService.start(this, info.name)
+    }
+
+    // ===== pemilihan kualitas video =====
+
+    private fun resolveTargetStream(videoCandidates: List<VideoStream>): VideoStream? {
+        val sorted = videoCandidates.sortedBy { it.height }
+        return if (selectedHeight > 0) {
+            sorted.lastOrNull { it.height <= selectedHeight && it.height > 0 }
+                ?: sorted.firstOrNull()
+        } else {
+            videoCandidates.filter { !it.isVideoOnly }.maxByOrNull { it.height }
+        }
+    }
+
+    private fun showQualityDialog() {
+        val info = currentInfo
+        if (info == null) {
+            toast("Video belum siap")
+            return
+        }
+        val qualities = LinkedHashMap<Int, VideoStream>()
+        info.videoStreams
+            .filter { !it.content.isNullOrEmpty() && it.height > 0 }
+            .sortedBy { it.height }
+            .forEach { qualities[it.height] = it }
+        if (qualities.isEmpty()) {
+            toast("Kualitas tidak bisa diubah (live memakai kualitas otomatis)")
+            return
+        }
+        val entries = qualities.keys.toList()
+        val labels = entries.map { "${it}p" } + "Otomatis (terbaik)"
+        val checked = entries.indexOf(selectedHeight).let { if (it >= 0) it else entries.size }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Kualitas video")
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+                dialog.dismiss()
+                applyQuality(if (which < entries.size) entries[which] else -1)
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    private fun applyQuality(height: Int) {
+        getSharedPreferences("porttube_player", MODE_PRIVATE).edit()
+            .putInt("preferred_quality_height", height)
+            .apply()
+        val info = currentInfo ?: return
+        val position = player?.currentPosition?.takeIf { it > 0L } ?: resumePositionMs
+        resumePositionMs = position
+        progress.visibility = View.VISIBLE
+        setupPlayer(info)
     }
 
     // ===== aksi ala YouTube: like / share / subscribe / channel =====

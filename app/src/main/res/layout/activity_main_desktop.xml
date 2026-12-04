@@ -191,9 +191,11 @@
                     android:id="@+id/btn_export_subs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Ekspor langganan"
+                    android:gravity="center"
+                    android:text="⭱"
+                    android:contentDescription="Ekspor langganan"
                     android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
+                    android:textSize="18sp"
                     android:padding="10dp"
                     android:background="?attr/selectableItemBackground" />
 
@@ -201,9 +203,11 @@
                     android:id="@+id/btn_import_subs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Impor langganan"
+                    android:gravity="center"
+                    android:text="⭳"
+                    android:contentDescription="Impor langganan"
                     android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
+                    android:textSize="18sp"
                     android:padding="10dp"
                     android:background="?attr/selectableItemBackground" />
             </LinearLayout>
@@ -306,9 +310,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
-        android:layout_marginTop="58dp"
-        android:layout_marginStart="180dp"
-        android:layout_marginEnd="220dp"
         android:orientation="vertical"
         android:background="@drawable/bg_suggestions"
         android:elevation="8dp"

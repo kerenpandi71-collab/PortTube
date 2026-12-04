@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
 
     private val LIVE_QUERIES = listOf("live", "live indonesia", "live gaming", "esports live")
     @Volatile private var liveMode = false
+    @Volatile private var subscriptionsMode = false
     @Volatile private var liveFeedGeneration = 0
     private val liveNextPages = LinkedHashMap<String, Page>()
 
@@ -109,7 +110,12 @@ class MainActivity : AppCompatActivity() {
             val contentWidthDp = (rv.width / resources.displayMetrics.density).toInt()
             val minColumnWidth = if (narrowScreen) 200 else 260
             val columns = (contentWidthDp / minColumnWidth).coerceIn(1, 5)
-            rv.layoutManager = GridLayoutManager(this, columns)
+            val gridManager = GridLayoutManager(this, columns)
+            gridManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int): Int =
+                    if (adapter.isChannelHeader(position)) columns else 1
+            }
+            rv.layoutManager = gridManager
         }
         rv.adapter = adapter
         if (narrowScreen) applyCompactSidebar()
@@ -139,6 +145,13 @@ class MainActivity : AppCompatActivity() {
 
         searchInput = findViewById(R.id.search_input)
         suggestionsContainer = findViewById(R.id.search_suggestions)
+        suggestionsContainer.post {
+            suggestionsContainer.translationX = searchInput.left.toFloat()
+            val lp = suggestionsContainer.layoutParams as android.widget.FrameLayout.LayoutParams
+            lp.width = searchInput.width
+            lp.topMargin = searchInput.bottom + dp(4)
+            suggestionsContainer.layoutParams = lp
+        }
         searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -232,6 +245,7 @@ class MainActivity : AppCompatActivity() {
     private fun loadRecommendedFeed() {
         setLoading(true)
         liveMode = false
+        subscriptionsMode = false
         executor.execute {
             val merged = LinkedHashMap<String, InfoItem>()
             val recommendationScores = HashMap<String, Double>()
@@ -352,6 +366,7 @@ class MainActivity : AppCompatActivity() {
     private fun loadLiveFeed() {
         setLoading(true)
         liveMode = true
+        subscriptionsMode = false
         liveFeedGeneration++
         val generation = liveFeedGeneration
         liveNextPages.clear()
@@ -432,6 +447,7 @@ class MainActivity : AppCompatActivity() {
                 val qh = ServiceList.YouTube.searchQHFactory.fromQuery("video populer terbaru")
                 val info = SearchInfo.getInfo(ServiceList.YouTube, qh)
                 liveMode = false
+                subscriptionsMode = false
                 kioskExtractor = null
                 searchQuery = "video populer terbaru"
                 nextPage = info.nextPage
@@ -567,6 +583,7 @@ class MainActivity : AppCompatActivity() {
         if (query.isEmpty()) return
         setLoading(true)
         liveMode = false
+        subscriptionsMode = false
         executor.execute {
             var error: String? = null
             try {
@@ -576,8 +593,8 @@ class MainActivity : AppCompatActivity() {
                 searchQuery = query
                 nextPage = info.nextPage
                 // Surface channel matches first so channel searches are immediately discoverable.
-                val ordered = info.relatedItems.sortedBy { if (it is ChannelInfoItem) 0 else 1 }
-                val playableItems = PlayableVideoFilter.filter(this@MainActivity, ordered, "Filter pencarian")
+                // Pertahankan urutan relevansi YouTube apa adanya
+                val playableItems = PlayableVideoFilter.filter(this@MainActivity, info.relatedItems, "Filter pencarian")
                 runOnUiThread { showItems(playableItems) }
             } catch (e: Exception) {
                 AppErrorLog.record(this@MainActivity, "Pencarian", e.message ?: e.toString(), e)
@@ -590,6 +607,7 @@ class MainActivity : AppCompatActivity() {
     private fun setFeed(kioskId: String, fallbackQuery: String) {
         setLoading(true)
         liveMode = false
+        subscriptionsMode = false
         executor.execute {
             var items: List<InfoItem>? = null
             var error: String? = null
@@ -660,9 +678,11 @@ class MainActivity : AppCompatActivity() {
     private fun loadSubscriptions() {
         setLoading(true)
         liveMode = false
+        subscriptionsMode = true
         val channels = SubscriptionStore.getAll(this)
         executor.execute {
-            val merged = ArrayList<InfoItem>()
+            val display = ArrayList<InfoItem>()
+            val seenUrls = HashSet<String>()
             var error: String? = null
             if (channels.isEmpty()) {
                 error = "Belum ada channel yang disubscribe.\nBuka video → tap nama channel → SUBSCRIBE"
@@ -672,21 +692,28 @@ class MainActivity : AppCompatActivity() {
                         val feed = ServiceList.YouTube.getFeedExtractor(url)
                         if (feed != null) {
                             feed.fetchPage()
-                            val items = feed.initialPage.items
-                            if (items.isNotEmpty()) merged.addAll(items.take(15))
+                            val videos = feed.initialPage.items
+                                .filterIsInstance<StreamInfoItem>()
+                                .filter { seenUrls.add(it.url) }
+                            if (videos.isNotEmpty()) {
+                                val first = videos.first()
+                                val header = ChannelInfoItem(first.serviceId, url, first.uploaderName ?: "Channel")
+                                header.thumbnails = first.uploaderAvatars
+                                display.add(header)
+                                display.addAll(videos.take(12))
+                            }
                         }
                     } catch (_: Exception) {
                         // satu channel gagal, lanjut yang lain
                     }
                 }
-                if (merged.isEmpty()) error = "Gagal memuat video dari channel langganan"
+                if (display.isEmpty()) error = "Gagal memuat video dari channel langganan"
             }
             kioskExtractor = null
             searchQuery = null
             nextPage = null
-            val playableItems = PlayableVideoFilter.filter(this@MainActivity, merged, "Filter langganan")
-            if (playableItems.isNotEmpty()) {
-                runOnUiThread { showItems(playableItems) }
+            if (display.isNotEmpty()) {
+                runOnUiThread { showItems(display, groupedByChannel = true) }
             } else {
                 runOnUiThread { showError(error ?: "Tidak ada video") }
             }
@@ -706,7 +733,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val page = nextPage ?: run {
-            if (searchQuery == null && kioskExtractor == null) startRecommendationSearchFallback()
+            if (searchQuery == null && kioskExtractor == null && !subscriptionsMode) {
+                startRecommendationSearchFallback()
+            }
             return
         }
         loadingMore = true
@@ -737,14 +766,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showItems(items: List<InfoItem>) {
+    private fun showItems(items: List<InfoItem>, groupedByChannel: Boolean = false) {
         if (items.isEmpty()) {
             showError("Tidak ada video yang ditemukan")
             return
         }
         errorView.visibility = View.GONE
         progress.visibility = View.GONE
-        adapter.setItems(items)
+        adapter.setItems(items, groupedByChannel)
     }
 
     private fun setLoading(loading: Boolean) {
