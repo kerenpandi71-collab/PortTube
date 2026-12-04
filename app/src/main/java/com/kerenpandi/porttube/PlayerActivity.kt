@@ -31,6 +31,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.VideoStream
@@ -192,54 +193,76 @@ class PlayerActivity : PipActivity() {
         errorView.visibility = View.GONE
         executor.execute {
             var error: String? = null
-            try {
-                val info = StreamInfo.getInfo(ServiceList.YouTube, url)
+            var info: StreamInfo? = null
+            // DNS/jaringan sering drop sesaat: coba ulang ekstraksi 1x sebelum menyerah.
+            for (attempt in 0..1) {
+                try {
+                    info = StreamInfo.getInfo(ServiceList.YouTube, url)
+                    break
+                } catch (e: ContentNotAvailableException) {
+                    error = "Video ini tidak tersedia di YouTube atau dibatasi oleh pemiliknya."
+                    break
+                } catch (e: Exception) {
+                    error = e.message ?: e.toString()
+                    if (attempt == 0 && isTransientNetworkError(e)) {
+                        AppErrorLog.record(this@PlayerActivity, "Ekstraksi video", "Jaringan gangguan, mencoba ulang...", e)
+                        continue
+                    }
+                    AppErrorLog.record(this@PlayerActivity, "Ekstraksi video", error, e)
+                }
+            }
+            val extractedInfo = info
+            if (extractedInfo != null) {
                 runOnUiThread {
-                    titleView.text = info.name
-                    currentUploaderUrl = info.uploaderUrl
+                    titleView.text = extractedInfo.name
+                    currentUploaderUrl = extractedInfo.uploaderUrl
                     getSharedPreferences("porttube_player", MODE_PRIVATE).edit()
-                        .putString("video_title", info.name)
-                        .putString("video_artist", info.uploaderName)
-                        .putString("video_thumbnail", info.thumbnails.maxByOrNull { it.height }?.url.orEmpty())
+                        .putString("video_title", extractedInfo.name)
+                        .putString("video_artist", extractedInfo.uploaderName)
+                        .putString("video_thumbnail", extractedInfo.thumbnails.maxByOrNull { it.height }?.url.orEmpty())
                         .apply()
                     currentVideoId = videoIdOf(url)
                     selectedHeight = getSharedPreferences("porttube_player", MODE_PRIVATE)
                         .getInt("preferred_quality_height", -1)
                     refreshLikeUi()
                     refreshSubscribeUi()
-                    val views = if (info.viewCount > 0) VideoAdapter.formatViews(info.viewCount) + " ditonton" else ""
-                    metaView.text = listOfNotNull(info.uploaderName, views.ifEmpty { null })
+                    val views = if (extractedInfo.viewCount > 0) VideoAdapter.formatViews(extractedInfo.viewCount) + " ditonton" else ""
+                    metaView.text = listOfNotNull(extractedInfo.uploaderName, views.ifEmpty { null })
                         .joinToString(" · ")
                     metaView.setOnClickListener {
-                        val up = info.uploaderUrl
+                        val up = extractedInfo.uploaderUrl
                         if (!up.isNullOrEmpty()) {
                             val intent = Intent(this@PlayerActivity, ChannelActivity::class.java)
                             intent.putExtra(ChannelActivity.EXTRA_URL, up)
                             startActivity(intent)
                         }
                     }
-                    WatchHistory.save(this@PlayerActivity, url, info.name, resumePositionMs, 0L, info.thumbnails.maxByOrNull { it.height }?.url.orEmpty(), info.uploaderName)
+                    WatchHistory.save(this@PlayerActivity, url, extractedInfo.name, resumePositionMs, 0L, extractedInfo.thumbnails.maxByOrNull { it.height }?.url.orEmpty(), extractedInfo.uploaderName)
                     // Start playback immediately; validate related videos in the background.
-                    setupPlayer(info)
+                    setupPlayer(extractedInfo)
                     if (!executor.isShutdown && !isFinishing && !isDestroyed) {
                         executor.execute {
                             val playableRelatedItems = PlayableVideoFilter.filter(
-                                this@PlayerActivity, info.relatedItems, "Filter video terkait"
+                                this@PlayerActivity, extractedInfo.relatedItems, "Filter video terkait"
                             )
                             runOnUiThread { setupRelated(playableRelatedItems) }
                         }
                     }
                 }
-            } catch (e: org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException) {
-                // An unavailable/private/removed video is an expected extraction result,
-                // not an application failure. Show a clear message without dumping a stack trace.
-                error = "Video ini tidak tersedia di YouTube atau dibatasi oleh pemiliknya."
-            } catch (e: Exception) {
-                AppErrorLog.record(this@PlayerActivity, "Ekstraksi video", e.message ?: e.toString(), e)
-                error = e.message ?: e.toString()
             }
             error?.let { message -> runOnUiThread { showError(message) } }
         }
+    }
+
+    private fun isTransientNetworkError(e: Exception): Boolean {
+        var cause: Throwable? = e
+        while (cause != null) {
+            if (cause is java.net.UnknownHostException || cause is java.net.SocketException ||
+                cause is java.net.SocketTimeoutException || cause is java.io.IOException
+            ) return true
+            cause = cause.cause
+        }
+        return false
     }
 
     private fun setupPlayer(info: StreamInfo) {

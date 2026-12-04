@@ -15,32 +15,29 @@
             android:layout_height="@dimen/header_height"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingStart="14dp"
-            android:paddingEnd="8dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="4dp"
             android:background="@color/surface">
 
-            <LinearLayout
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingEnd="16dp">
+                android:fontFamily="monospace"
+                android:text="&gt;_Port"
+                android:textColor="@color/accent"
+                android:textStyle="bold"
+                android:textSize="@dimen/app_title_size"
+                android:paddingEnd="8dp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Port"
-                    android:textColor="@color/accent"
-                    android:textStyle="bold"
-                    android:textSize="@dimen/app_title_size" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Tube"
-                    android:textColor="@color/text_primary"
-                    android:textStyle="bold"
-                    android:textSize="@dimen/app_title_size" />
-            </LinearLayout>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="Tube"
+                android:textColor="@color/text_primary"
+                android:textStyle="bold"
+                android:textSize="@dimen/app_title_size"
+                android:paddingEnd="8dp" />
 
             <EditText
                 android:id="@+id/search_input"
@@ -48,22 +45,24 @@
                 android:layout_height="@dimen/search_height"
                 android:layout_weight="1"
                 android:background="@drawable/bg_search"
+                android:fontFamily="monospace"
                 android:hint="@string/hint_search"
                 android:textColorHint="@color/text_secondary"
                 android:textColor="@color/text_primary"
-                android:textSize="14sp"
+                android:textSize="13sp"
                 android:imeOptions="actionSearch"
                 android:inputType="text"
                 android:maxLines="1"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp" />
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp" />
 
             <TextView
                 android:id="@+id/btn_search"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="monospace"
                 android:text="@string/search"
-                android:textColor="@color/text_primary"
+                android:textColor="@color/accent"
                 android:textSize="@dimen/header_btn_text_size"
                 android:padding="@dimen/header_btn_padding"
                 android:background="?attr/selectableItemBackground" />
@@ -72,9 +71,9 @@
                 android:id="@+id/btn_history"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Riwayat"
+                android:text="🕐"
                 android:textColor="@color/text_primary"
-                android:textSize="@dimen/header_btn_text_size"
+                android:textSize="16sp"
                 android:padding="@dimen/header_btn_padding"
                 android:background="?attr/selectableItemBackground" />
 
@@ -82,9 +81,9 @@
                 android:id="@+id/btn_favorites"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="★ Favorit"
-                android:textColor="@color/text_primary"
-                android:textSize="@dimen/header_btn_text_size"
+                android:text="★"
+                android:textColor="@color/accent"
+                android:textSize="16sp"
                 android:padding="@dimen/header_btn_padding"
                 android:background="?attr/selectableItemBackground" />
 
@@ -92,9 +91,9 @@
                 android:id="@+id/btn_error_logs"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Log"
-                android:textColor="@color/text_primary"
-                android:textSize="@dimen/header_btn_text_size"
+                android:text="⚑"
+                android:textColor="@color/text_secondary"
+                android:textSize="16sp"
                 android:padding="@dimen/header_btn_padding"
                 android:background="?attr/selectableItemBackground" />
 
@@ -102,6 +101,7 @@
                 android:id="@+id/btn_ui_scale"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="monospace"
                 android:text="Aa"
                 android:textColor="@color/text_primary"
                 android:textStyle="bold"
@@ -110,37 +110,44 @@
                 android:background="?attr/selectableItemBackground" />
         </LinearLayout>
 
-        <LinearLayout
+        <HorizontalScrollView
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal">
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:background="@color/surface">
 
             <LinearLayout
-                android:id="@+id/sidebar"
-                android:layout_width="@dimen/sidebar_width"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:padding="8dp"
-                android:background="@color/surface">
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp">
 
                 <TextView
                     android:id="@+id/tab_recommended"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="@dimen/tab_height"
-                    android:gravity="center_vertical"
-                    android:paddingStart="10dp"
-                    android:text="⌂   Untuk Anda"
+                    android:gravity="center"
+                    android:fontFamily="monospace"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:text="⌂ Untuk Anda"
                     android:textColor="@color/text_primary"
                     android:textSize="@dimen/tab_text_size"
                     android:background="@drawable/bg_chip_active" />
 
                 <TextView
                     android:id="@+id/tab_trending"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="@dimen/tab_height"
-                    android:gravity="center_vertical"
-                    android:paddingStart="10dp"
+                    android:gravity="center"
+                    android:fontFamily="monospace"
+                    android:layout_marginStart="6dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
                     android:text="@string/tab_trending"
                     android:textColor="@color/text_primary"
                     android:textSize="@dimen/tab_text_size"
@@ -148,10 +155,13 @@
 
                 <TextView
                     android:id="@+id/tab_music"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="@dimen/tab_height"
-                    android:gravity="center_vertical"
-                    android:paddingStart="10dp"
+                    android:gravity="center"
+                    android:fontFamily="monospace"
+                    android:layout_marginStart="6dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
                     android:text="@string/tab_music"
                     android:textColor="@color/text_primary"
                     android:textSize="@dimen/tab_text_size"
@@ -159,10 +169,13 @@
 
                 <TextView
                     android:id="@+id/tab_subs"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="@dimen/tab_height"
-                    android:gravity="center_vertical"
-                    android:paddingStart="10dp"
+                    android:gravity="center"
+                    android:fontFamily="monospace"
+                    android:layout_marginStart="6dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
                     android:text="@string/tab_subs"
                     android:textColor="@color/text_primary"
                     android:textSize="@dimen/tab_text_size"
@@ -170,10 +183,13 @@
 
                 <TextView
                     android:id="@+id/tab_gaming"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="@dimen/tab_height"
-                    android:gravity="center_vertical"
-                    android:paddingStart="10dp"
+                    android:gravity="center"
+                    android:fontFamily="monospace"
+                    android:layout_marginStart="6dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
                     android:text="@string/tab_gaming"
                     android:textColor="@color/text_primary"
                     android:textSize="@dimen/tab_text_size"
@@ -181,108 +197,99 @@
 
                 <TextView
                     android:id="@+id/tab_live"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="@dimen/tab_height"
-                    android:gravity="center_vertical"
-                    android:paddingStart="10dp"
+                    android:gravity="center"
+                    android:fontFamily="monospace"
+                    android:layout_marginStart="6dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
                     android:text="@string/tab_live"
                     android:textColor="@color/text_primary"
                     android:textSize="@dimen/tab_text_size"
                     android:background="@drawable/bg_chip" />
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginTop="12dp"
-                    android:layout_marginBottom="8dp"
-                    android:background="#333333" />
-
                 <TextView
                     android:id="@+id/btn_export_subs"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
                     android:gravity="center"
                     android:text="⭱"
                     android:contentDescription="Ekspor langganan"
                     android:textColor="@color/text_secondary"
-                    android:textSize="18sp"
-                    android:padding="10dp"
+                    android:textSize="16sp"
+                    android:padding="8dp"
                     android:background="?attr/selectableItemBackground" />
 
                 <TextView
                     android:id="@+id/btn_import_subs"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:text="⭳"
                     android:contentDescription="Impor langganan"
                     android:textColor="@color/text_secondary"
-                    android:textSize="18sp"
-                    android:padding="10dp"
+                    android:textSize="16sp"
+                    android:padding="8dp"
                     android:background="?attr/selectableItemBackground" />
             </LinearLayout>
+        </HorizontalScrollView>
 
-            <LinearLayout
-                android:layout_width="0dp"
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/channel_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="2dp"
+            android:background="@color/bg"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv"
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:clipToPadding="false"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:paddingTop="10dp" />
 
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/channel_bar"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:clipToPadding="false"
-                    android:orientation="horizontal"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="2dp"
-                    android:background="@color/bg"
-                    android:visibility="gone" />
+            <ProgressBar
+                android:id="@+id/progress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:indeterminateTint="@color/accent"
+                android:visibility="gone" />
 
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1">
-
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/rv"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:clipToPadding="false"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
-                        android:paddingTop="12dp" />
-
-                    <ProgressBar
-                        android:id="@+id/progress"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:indeterminateTint="@color/accent"
-                        android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/tv_error"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:gravity="center"
-                        android:padding="24dp"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="14sp"
-                        android:visibility="gone" />
-                </FrameLayout>
-            </LinearLayout>
-        </LinearLayout>
+            <TextView
+                android:id="@+id/tv_error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:fontFamily="monospace"
+                android:padding="24dp"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <LinearLayout
             android:id="@+id/mini_player_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#111111"
+            android:background="@color/surface"
             android:visibility="gone">
 
             <LinearLayout
@@ -300,26 +307,29 @@
                     android:layout_weight="1"
                     android:maxLines="1"
                     android:ellipsize="end"
+                    android:fontFamily="monospace"
                     android:text="Sedang diputar"
-                    android:textColor="@android:color/white"
+                    android:textColor="@color/text_primary"
                     android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/mini_player_expand"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
                     android:padding="8dp"
                     android:text="Buka"
-                    android:textColor="@android:color/white"
+                    android:textColor="@color/accent"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/mini_player_close"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
                     android:padding="8dp"
                     android:text="Tutup"
-                    android:textColor="@android:color/white"
+                    android:textColor="@color/text_secondary"
                     android:textStyle="bold" />
             </LinearLayout>
 

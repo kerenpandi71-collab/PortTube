@@ -87,7 +87,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main_desktop)
+        setContentView(R.layout.activity_main_mobile)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -126,7 +126,7 @@ class MainActivity : AppCompatActivity() {
             rv.layoutManager = gridManager
         }
         rv.adapter = adapter
-        if (narrowScreen) applyCompactSidebar()
+        if (narrowScreen) applyCompactTabs()
         rv.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
             override fun onInterceptTouchEvent(recyclerView: RecyclerView, e: android.view.MotionEvent): Boolean {
                 hideSuggestions()
@@ -357,7 +357,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-    private fun applyCompactSidebar() {
+    private fun applyCompactTabs() {
         val compactLabels = mapOf(
             R.id.tab_recommended to "⌂",
             R.id.tab_trending to "🔥",
@@ -370,7 +370,7 @@ class MainActivity : AppCompatActivity() {
             findViewById<TextView>(id).apply {
                 text = icon
                 gravity = android.view.Gravity.CENTER
-                setPadding(0, 0, 0, 0)
+                setPadding(14, 0, 14, 0)
             }
         }
     }
