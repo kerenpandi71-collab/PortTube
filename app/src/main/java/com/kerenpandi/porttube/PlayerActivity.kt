@@ -456,7 +456,7 @@ class PlayerActivity : PipActivity() {
                     applyQuality(if (which < heights.size) heights[which] else -1)
                 }
                 .setNegativeButton("Tutup", null)
-                .show()
+                .let { GlassBlur.show(it) }
             return
         }
         val entries = qualities.keys.toList()
@@ -469,7 +469,7 @@ class PlayerActivity : PipActivity() {
                 applyQuality(if (which < entries.size) entries[which] else -1)
             }
             .setNegativeButton("Tutup", null)
-            .show()
+            .let { GlassBlur.show(it) }
     }
 
     private fun applyQuality(height: Int) {

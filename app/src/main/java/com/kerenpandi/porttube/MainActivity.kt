@@ -393,7 +393,7 @@ class MainActivity : AppCompatActivity() {
                 recreate()
             }
             .setNegativeButton("Tutup", null)
-            .show()
+            .let { GlassBlur.show(it) }
     }
 
     private fun liveItems(items: List<InfoItem>): List<StreamInfoItem> =
@@ -597,6 +597,7 @@ class MainActivity : AppCompatActivity() {
         }
         suggestionsContainer.visibility = View.VISIBLE
         suggestionsContainer.bringToFront()
+        GlassBlur.blurView(rv, 20f)
     }
 
     private fun hideSuggestions() {
@@ -606,6 +607,7 @@ class MainActivity : AppCompatActivity() {
             suggestionsContainer.visibility = View.GONE
             suggestionsContainer.removeAllViews()
         }
+        GlassBlur.clearView(rv)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

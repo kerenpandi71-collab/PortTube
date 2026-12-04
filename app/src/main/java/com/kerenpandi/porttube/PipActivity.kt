@@ -31,7 +31,7 @@ open class PipActivity : AppCompatActivity() {
                 if (which == 0) minimizeInsideApp() else enterVideoPip()
             }
             .setNegativeButton("Batal", null)
-            .show()
+            .let { GlassBlur.show(it) }
     }
 
     private fun minimizeInsideApp() {

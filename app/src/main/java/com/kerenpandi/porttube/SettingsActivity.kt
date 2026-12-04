@@ -40,7 +40,7 @@ class SettingsActivity : AppCompatActivity() {
                         "\n\nSemua pengaturan tersimpan lokal di perangkat."
                 )
                 .setPositiveButton("Tutup", null)
-                .show()
+                .let { GlassBlur.show(it) }
         }
 
         refreshRows()
@@ -86,7 +86,7 @@ class SettingsActivity : AppCompatActivity() {
                     .putInt("preferred_quality_height", height)
                     .apply()
                 refreshRows()
-                Toast.makeText(this, "Kualitas: " + (if (height > 0) "${height}p" else "Otomatis"), Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Kualitas: " + (if (height > 0) "${height}p" else "Otomatis"), Toast.LENGTH_SHORT).let { GlassBlur.show(it) }
             }
             .setNegativeButton("Batal", null)
             .show()
@@ -112,7 +112,7 @@ class SettingsActivity : AppCompatActivity() {
                     .putInt("ui_scale", UiScale.OPTIONS[which])
                     .apply()
                 refreshRows()
-                Toast.makeText(this, "Skala disimpan, buka ulang halaman untuk menerapkan", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Skala disimpan, buka ulang halaman untuk menerapkan", Toast.LENGTH_LONG).let { GlassBlur.show(it) }
             }
             .setNegativeButton("Batal", null)
             .show()
