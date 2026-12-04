@@ -40,7 +40,7 @@ class ChannelActivity : AppCompatActivity() {
         errorView = findViewById(R.id.tv_error_channel)
         subscribeBtn = findViewById(R.id.btn_subscribe)
 
-        adapter = VideoAdapter { item ->
+        adapter = VideoAdapter(desktopMode = false) { item ->
             val intent = Intent(this, PlayerActivity::class.java)
             intent.putExtra(PlayerActivity.EXTRA_URL, item.url)
             intent.putExtra(PlayerActivity.EXTRA_TITLE, item.name)
