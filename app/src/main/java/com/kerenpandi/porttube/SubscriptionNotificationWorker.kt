@@ -105,7 +105,7 @@ class SubscriptionNotificationWorker(
             .setShowWhen(true)
 
         try {
-            item.uploadDate?.offsetDateTime()?.toEpochMilli()?.let { builder.setWhen(it) }
+            item.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli()?.let { builder.setWhen(it) }
         } catch (_: Exception) {
         }
 
