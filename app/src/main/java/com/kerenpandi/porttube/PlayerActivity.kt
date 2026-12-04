@@ -66,7 +66,6 @@ class PlayerActivity : PipActivity() {
     private lateinit var btnQuality: TextView
     private lateinit var btnAutoplay: TextView
     private var currentInfo: StreamInfo? = null
-    private var relatedForAutoplay: List<org.schabi.newpipe.extractor.stream.StreamInfoItem> = emptyList()
     private var selectedHeight = -1
     private var fullscreenController: PlayerFullscreenController? = null
     private var gestureController: PlayerGestureController? = null
@@ -129,6 +128,10 @@ class PlayerActivity : PipActivity() {
         btnAutoplay = findViewById(R.id.btn_autoplay)
         btnAutoplay.setOnClickListener { toggleAutoplay() }
         refreshAutoplayUi()
+        AutoplayController.uiCallback = { url, title ->
+            toast("Autoplay: " + title)
+            loadVideo(url)
+        }
         btnLike.setOnClickListener { onLikeClicked() }
         findViewById<TextView>(R.id.btn_share).setOnClickListener { onShareClicked() }
         findViewById<TextView>(R.id.btn_download).setOnClickListener { onDownloadClicked() }
@@ -222,6 +225,7 @@ class PlayerActivity : PipActivity() {
                         .putString("video_thumbnail", extractedInfo.thumbnails.maxByOrNull { it.height }?.url.orEmpty())
                         .apply()
                     currentVideoId = videoIdOf(url)
+                    AutoplayController.currentUrl = url
                     selectedHeight = getSharedPreferences("porttube_player", MODE_PRIVATE)
                         .getInt("preferred_quality_height", -1)
                     refreshLikeUi()
@@ -280,7 +284,6 @@ class PlayerActivity : PipActivity() {
                 if (playbackState == Player.STATE_ENDED) {
                     saveCurrentHistory()
                     PlaybackService.stop(this@PlayerActivity)
-                    runOnUiThread { autoplayNext() }
                 } else if (playbackState == Player.STATE_IDLE) {
                     PlaybackService.stop(this@PlayerActivity)
                 }
@@ -578,15 +581,6 @@ class PlayerActivity : PipActivity() {
         toast(if (enabled) "Putar otomatis video berikutnya: aktif" else "Putar otomatis: mati")
     }
 
-    private fun autoplayNext() {
-        if (isFinishing || isDestroyed) return
-        if (!autoplayPrefs().getBoolean("autoplay_enabled", true)) return
-        val next = relatedForAutoplay
-            .firstOrNull { it.url.isNotEmpty() && it.url != videoUrl } ?: return
-        toast("Autoplay: " + next.name)
-        loadVideo(next.url)
-    }
-
     private fun onShareClicked() {
         val url = videoUrl ?: return
         val send = Intent(Intent.ACTION_SEND)
@@ -667,7 +661,7 @@ class PlayerActivity : PipActivity() {
             }
         }
         (rv.adapter as VideoAdapter).setItems(items)
-        relatedForAutoplay = items.filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>()
+        AutoplayController.queue = items.filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>()
     }
 
     private fun showError(message: String) {
@@ -687,6 +681,7 @@ class PlayerActivity : PipActivity() {
     }
 
     override fun onDestroy() {
+        AutoplayController.uiCallback = null
         historyHandler.removeCallbacks(historySaver)
         gestureController?.detach()
         playStateListener?.let { player?.removeListener(it) }
