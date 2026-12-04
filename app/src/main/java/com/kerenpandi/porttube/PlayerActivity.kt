@@ -396,7 +396,7 @@ class PlayerActivity : PipActivity() {
         val rv = findViewById<RecyclerView>(R.id.rv_related)
         if (rv.adapter == null) {
             rv.layoutManager = LinearLayoutManager(this)
-            rv.adapter = VideoAdapter { item ->
+            rv.adapter = VideoAdapter(desktopMode = false) { item ->
                 if (item is PlaylistInfoItem) {
                     // playlist belum didukung, abaikan
                 } else if (item is ChannelInfoItem) {
