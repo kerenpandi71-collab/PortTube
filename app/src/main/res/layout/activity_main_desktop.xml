@@ -12,11 +12,11 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="@dimen/header_height"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingStart="18dp"
-            android:paddingEnd="12dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="8dp"
             android:background="@color/surface">
 
             <TextView
@@ -25,13 +25,13 @@
                 android:text="PortTube"
                 android:textColor="@color/accent"
                 android:textStyle="bold"
-                android:textSize="20sp"
-                android:paddingEnd="22dp" />
+                android:textSize="@dimen/app_title_size"
+                android:paddingEnd="16dp" />
 
             <EditText
                 android:id="@+id/search_input"
                 android:layout_width="0dp"
-                android:layout_height="40dp"
+                android:layout_height="@dimen/search_height"
                 android:layout_weight="1"
                 android:background="@drawable/bg_search"
                 android:hint="@string/hint_search"
@@ -50,8 +50,8 @@
                 android:layout_height="wrap_content"
                 android:text="@string/search"
                 android:textColor="@color/text_primary"
-                android:textSize="14sp"
-                android:padding="12dp"
+                android:textSize="@dimen/header_btn_text_size"
+                android:padding="@dimen/header_btn_padding"
                 android:background="?attr/selectableItemBackground" />
 
             <TextView
@@ -60,8 +60,8 @@
                 android:layout_height="wrap_content"
                 android:text="Riwayat"
                 android:textColor="@color/text_primary"
-                android:textSize="13sp"
-                android:padding="10dp"
+                android:textSize="@dimen/header_btn_text_size"
+                android:padding="@dimen/header_btn_padding"
                 android:background="?attr/selectableItemBackground" />
 
             <TextView
@@ -70,8 +70,8 @@
                 android:layout_height="wrap_content"
                 android:text="Log"
                 android:textColor="@color/text_primary"
-                android:textSize="13sp"
-                android:padding="10dp"
+                android:textSize="@dimen/header_btn_text_size"
+                android:padding="@dimen/header_btn_padding"
                 android:background="?attr/selectableItemBackground" />
         </LinearLayout>
 
@@ -82,65 +82,77 @@
             android:orientation="horizontal">
 
             <LinearLayout
-                android:layout_width="136dp"
+                android:id="@+id/sidebar"
+                android:layout_width="@dimen/sidebar_width"
                 android:layout_height="match_parent"
                 android:orientation="vertical"
-                android:padding="12dp"
+                android:padding="8dp"
                 android:background="@color/surface">
 
                 <TextView
                     android:id="@+id/tab_recommended"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="@dimen/tab_height"
                     android:gravity="center_vertical"
-                    android:paddingStart="16dp"
+                    android:paddingStart="10dp"
                     android:text="⌂   Untuk Anda"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/tab_text_size"
                     android:background="@drawable/bg_chip_active" />
 
                 <TextView
                     android:id="@+id/tab_trending"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="@dimen/tab_height"
                     android:gravity="center_vertical"
-                    android:paddingStart="16dp"
+                    android:paddingStart="10dp"
                     android:text="@string/tab_trending"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/tab_text_size"
                     android:background="@drawable/bg_chip" />
 
                 <TextView
                     android:id="@+id/tab_music"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="@dimen/tab_height"
                     android:gravity="center_vertical"
-                    android:paddingStart="16dp"
+                    android:paddingStart="10dp"
                     android:text="@string/tab_music"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/tab_text_size"
                     android:background="@drawable/bg_chip" />
 
                 <TextView
                     android:id="@+id/tab_subs"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="@dimen/tab_height"
                     android:gravity="center_vertical"
-                    android:paddingStart="16dp"
+                    android:paddingStart="10dp"
                     android:text="@string/tab_subs"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/tab_text_size"
                     android:background="@drawable/bg_chip" />
 
                 <TextView
                     android:id="@+id/tab_gaming"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="@dimen/tab_height"
                     android:gravity="center_vertical"
-                    android:paddingStart="16dp"
+                    android:paddingStart="10dp"
                     android:text="@string/tab_gaming"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/tab_text_size"
+                    android:background="@drawable/bg_chip" />
+
+                <TextView
+                    android:id="@+id/tab_live"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/tab_height"
+                    android:gravity="center_vertical"
+                    android:paddingStart="10dp"
+                    android:text="@string/tab_live"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/tab_text_size"
                     android:background="@drawable/bg_chip" />
 
                 <View

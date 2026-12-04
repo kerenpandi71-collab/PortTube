@@ -23,6 +23,7 @@ import androidx.media3.common.Player
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.Page
@@ -32,6 +33,8 @@ import org.schabi.newpipe.extractor.search.SearchInfo
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
+
+    private val LIVE_QUERIES = listOf("live", "live indonesia", "live stream")
 
     private lateinit var adapter: VideoAdapter
     private lateinit var rv: RecyclerView
@@ -93,12 +96,15 @@ class MainActivity : AppCompatActivity() {
                 startActivity(intent)
             }
         }
+        val narrowScreen = resources.displayMetrics.widthPixels / resources.displayMetrics.density < 600
         rv.post {
             val contentWidthDp = (rv.width / resources.displayMetrics.density).toInt()
-            val columns = (contentWidthDp / 260).coerceIn(1, 5)
+            val minColumnWidth = if (narrowScreen) 200 else 260
+            val columns = (contentWidthDp / minColumnWidth).coerceIn(1, 5)
             rv.layoutManager = GridLayoutManager(this, columns)
         }
         rv.adapter = adapter
+        if (narrowScreen) applyCompactSidebar()
         rv.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
             override fun onInterceptTouchEvent(recyclerView: RecyclerView, e: android.view.MotionEvent): Boolean {
                 hideSuggestions()
@@ -150,12 +156,14 @@ class MainActivity : AppCompatActivity() {
         val tabMusic = findViewById<TextView>(R.id.tab_music)
         val tabSubs = findViewById<TextView>(R.id.tab_subs)
         val tabGaming = findViewById<TextView>(R.id.tab_gaming)
-        val tabs = listOf(tabRecommended, tabTrending, tabMusic, tabSubs, tabGaming)
+        val tabLive = findViewById<TextView>(R.id.tab_live)
+        val tabs = listOf(tabRecommended, tabTrending, tabMusic, tabSubs, tabGaming, tabLive)
         tabRecommended.setOnClickListener { markActive(tabs, tabRecommended); loadRecommendedFeed() }
         tabTrending.setOnClickListener { markActive(tabs, tabTrending); setFeed("Trending", "video trending Indonesia") }
         tabMusic.setOnClickListener { markActive(tabs, tabMusic); setFeed("trending_music", "musik terbaru") }
         tabSubs.setOnClickListener { markActive(tabs, tabSubs); loadSubscriptions() }
         tabGaming.setOnClickListener { markActive(tabs, tabGaming); setFeed("trending_gaming", "gaming terbaru") }
+        tabLive.setOnClickListener { markActive(tabs, tabLive); loadLiveFeed() }
 
         markActive(tabs, tabRecommended)
         loadRecommendedFeed()
@@ -293,6 +301,59 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+    private fun applyCompactSidebar() {
+        val compactLabels = mapOf(
+            R.id.tab_recommended to "⌂",
+            R.id.tab_trending to "🔥",
+            R.id.tab_music to "🎵",
+            R.id.tab_subs to "📺",
+            R.id.tab_gaming to "🎮",
+            R.id.tab_live to "🔴"
+        )
+        compactLabels.forEach { (id, icon) ->
+            findViewById<TextView>(id).apply {
+                text = icon
+                gravity = android.view.Gravity.CENTER
+                setPadding(0, 0, 0, 0)
+            }
+        }
+    }
+
+    private fun loadLiveFeed() {
+        setLoading(true)
+        executor.execute {
+            val merged = LinkedHashMap<String, InfoItem>()
+            var error: String? = null
+            for (query in LIVE_QUERIES) {
+                try {
+                    val qh = ServiceList.YouTube.searchQHFactory.fromQuery(query)
+                    val info = SearchInfo.getInfo(ServiceList.YouTube, qh)
+                    info.relatedItems.asSequence()
+                        .filterIsInstance<StreamInfoItem>()
+                        .filter { it.streamType == StreamType.LIVE_STREAM }
+                        .forEach { item -> merged.putIfAbsent(item.url, item) }
+                    if (merged.isNotEmpty()) {
+                        val snapshot = merged.values.sortedByDescending {
+                            (it as? StreamInfoItem)?.viewCount ?: -1L
+                        }
+                        runOnUiThread { showItems(snapshot) }
+                    }
+                } catch (e: Exception) {
+                    AppErrorLog.record(this@MainActivity, "Feed live", e.message ?: e.toString(), e)
+                    error = e.message ?: error
+                }
+            }
+            kioskExtractor = null
+            searchQuery = null
+            nextPage = null
+            if (merged.isEmpty()) {
+                runOnUiThread {
+                    showError("Tidak ada live stream yang sedang tayang. ${error ?: ""}")
+                }
+            }
+        }
+    }
+
     private fun markActive(tabs: List<TextView>, active: TextView) {
         for (t in tabs) {
             if (t == active) {

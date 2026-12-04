@@ -8,4 +8,5 @@
     <string name="tab_music">Musik</string>
     <string name="tab_gaming">Gaming</string>
     <string name="tab_subs">Langganan lokal</string>
+    <string name="tab_live">🔴 Live</string>
 </resources>

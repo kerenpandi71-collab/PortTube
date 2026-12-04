@@ -10,6 +10,7 @@ import com.bumptech.glide.Glide
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
 import java.util.Locale
 
 class VideoAdapter(private val desktopMode: Boolean, private val onClick: (InfoItem) -> Unit) :
@@ -53,9 +54,15 @@ class VideoAdapter(private val desktopMode: Boolean, private val onClick: (InfoI
                 date.ifEmpty { null }
             ).joinToString(" · ")
 
-            if (item.duration > 0) {
+            if (item.streamType == StreamType.LIVE_STREAM) {
+                holder.duration.visibility = View.VISIBLE
+                holder.duration.text = "🔴 LIVE"
+                holder.duration.setTextColor(0xFFFF5252.toInt())
+                holder.duration.textSize = 11f
+            } else if (item.duration > 0) {
                 holder.duration.visibility = View.VISIBLE
                 holder.duration.text = formatDuration(item.duration)
+                holder.duration.setTextColor(holder.duration.resources.getColor(R.color.text_primary))
             } else {
                 holder.duration.visibility = View.GONE
             }
