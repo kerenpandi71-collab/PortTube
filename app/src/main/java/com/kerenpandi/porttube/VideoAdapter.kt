@@ -12,7 +12,7 @@ import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.util.Locale
 
-class VideoAdapter(private val onClick: (InfoItem) -> Unit) :
+class VideoAdapter(private val desktopMode: Boolean, private val onClick: (InfoItem) -> Unit) :
     RecyclerView.Adapter<VideoAdapter.VH>() {
 
     private val items = ArrayList<InfoItem>()
@@ -36,7 +36,7 @@ class VideoAdapter(private val onClick: (InfoItem) -> Unit) :
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
-        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_video, parent, false))
+        VH(LayoutInflater.from(parent.context).inflate(if (desktopMode) R.layout.item_video_desktop else R.layout.item_video, parent, false))
 
     override fun getItemCount(): Int = items.size
 
