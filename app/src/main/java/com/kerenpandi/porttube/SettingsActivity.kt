@@ -5,11 +5,27 @@ import android.os.Bundle
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.result.contract.ActivityResultContracts
 
 class SettingsActivity : AppCompatActivity() {
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(UiScale.apply(newBase))
+    }
+
+    private val exportSubscriptions = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) try {
+            contentResolver.openOutputStream(uri)?.use { it.write(SubscriptionStore.exportJson(this).toByteArray(Charsets.UTF_8)) }
+            Toast.makeText(this, "Backup langganan berhasil disimpan", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) { Toast.makeText(this, "Gagal ekspor: " + e.message, Toast.LENGTH_LONG).show() }
+    }
+
+    private val importSubscriptions = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) try {
+            val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("File tidak bisa dibaca")
+            val count = SubscriptionStore.importJson(this, json)
+            Toast.makeText(this, count.toString() + " channel baru diimpor", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) { Toast.makeText(this, "Gagal impor: " + e.message, Toast.LENGTH_LONG).show() }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,6 +37,9 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.row_quality).setOnClickListener { showQualitySetting() }
         findViewById<TextView>(R.id.row_autoplay).setOnClickListener { toggleAutoplay() }
         findViewById<TextView>(R.id.row_ui_scale).setOnClickListener { showScaleSetting() }
+
+        findViewById<TextView>(R.id.row_export).setOnClickListener { exportSubscriptions.launch("porttube-subscriptions.json") }
+        findViewById<TextView>(R.id.row_import).setOnClickListener { importSubscriptions.launch(arrayOf("application/json", "text/*")) }
 
         findViewById<TextView>(R.id.row_history).setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))

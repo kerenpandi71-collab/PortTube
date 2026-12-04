@@ -63,21 +63,6 @@ class MainActivity : AppCompatActivity() {
                 .putExtra(ChannelActivity.EXTRA_URL, entry.url)
         )
     }
-    private val exportSubscriptions = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) try {
-            contentResolver.openOutputStream(uri)?.use { it.write(SubscriptionStore.exportJson(this).toByteArray(Charsets.UTF_8)) }
-            android.widget.Toast.makeText(this, "Backup langganan berhasil disimpan", android.widget.Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) { android.widget.Toast.makeText(this, "Gagal ekspor: " + e.message, android.widget.Toast.LENGTH_LONG).show() }
-    }
-
-    private val importSubscriptions = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) try {
-            val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("File tidak bisa dibaca")
-            val count = SubscriptionStore.importJson(this, json)
-            android.widget.Toast.makeText(this, count.toString() + " channel baru diimpor", android.widget.Toast.LENGTH_LONG).show()
-        } catch (e: Exception) { android.widget.Toast.makeText(this, "Gagal impor: " + e.message, android.widget.Toast.LENGTH_LONG).show() }
-    }
-
     // state feed aktif (kiosk atau pencarian)
     private var kioskExtractor: KioskExtractor<InfoItem>? = null
     private var searchQuery: String? = null
@@ -126,7 +111,6 @@ class MainActivity : AppCompatActivity() {
             rv.layoutManager = gridManager
         }
         rv.adapter = adapter
-        if (narrowScreen) applyCompactTabs()
         rv.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
             override fun onInterceptTouchEvent(recyclerView: RecyclerView, e: android.view.MotionEvent): Boolean {
                 hideSuggestions()
@@ -143,15 +127,12 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        findViewById<TextView>(R.id.btn_history).setOnClickListener { showWatchHistory() }
-        findViewById<TextView>(R.id.btn_favorites).setOnClickListener { showFavorites() }
-        findViewById<TextView>(R.id.btn_error_logs).setOnClickListener {
-            startActivity(Intent(this, ErrorLogActivity::class.java))
-        }
+        val btnHistory = findViewById<TextView>(R.id.btn_history)
+        val btnFavorites = findViewById<TextView>(R.id.btn_favorites)
+        btnHistory.setOnClickListener { showWatchHistory() }
+        btnFavorites.setOnClickListener { showFavorites() }
         findViewById<TextView>(R.id.btn_ui_scale).setOnClickListener { showScaleDialog() }
         findViewById<TextView>(R.id.btn_settings).setOnClickListener { showSettings() }
-        findViewById<TextView>(R.id.btn_export_subs).setOnClickListener { exportSubscriptions.launch("porttube-subscriptions.json") }
-        findViewById<TextView>(R.id.btn_import_subs).setOnClickListener { importSubscriptions.launch(arrayOf("application/json", "text/*")) }
 
         channelBar = findViewById(R.id.channel_bar)
         channelBar.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -193,15 +174,17 @@ class MainActivity : AppCompatActivity() {
         val tabSubs = findViewById<TextView>(R.id.tab_subs)
         val tabGaming = findViewById<TextView>(R.id.tab_gaming)
         val tabLive = findViewById<TextView>(R.id.tab_live)
-        val tabs = listOf(tabRecommended, tabTrending, tabMusic, tabSubs, tabGaming, tabLive)
-        tabRecommended.setOnClickListener { markActive(tabs, tabRecommended); loadRecommendedFeed() }
-        tabTrending.setOnClickListener { markActive(tabs, tabTrending); setFeed("Trending", "video trending Indonesia") }
-        tabMusic.setOnClickListener { markActive(tabs, tabMusic); setFeed("trending_music", "musik terbaru") }
-        tabSubs.setOnClickListener { markActive(tabs, tabSubs); loadSubscriptions() }
-        tabGaming.setOnClickListener { markActive(tabs, tabGaming); setFeed("trending_gaming", "gaming terbaru") }
-        tabLive.setOnClickListener { markActive(tabs, tabLive); loadLiveFeed() }
+        val chips = listOf(tabTrending, tabMusic, tabGaming)
+        val bottomItems = listOf(tabRecommended, tabLive, tabSubs, btnHistory, btnFavorites)
+        tabRecommended.setOnClickListener { markBottom(bottomItems, tabRecommended); loadRecommendedFeed() }
+        tabLive.setOnClickListener { markBottom(bottomItems, tabLive); loadLiveFeed() }
+        tabSubs.setOnClickListener { markBottom(bottomItems, tabSubs); loadSubscriptions() }
+        tabTrending.setOnClickListener { markActive(chips, tabTrending); setFeed("Trending", "video trending Indonesia") }
+        tabMusic.setOnClickListener { markActive(chips, tabMusic); setFeed("trending_music", "musik terbaru") }
+        tabGaming.setOnClickListener { markActive(chips, tabGaming); setFeed("trending_gaming", "gaming terbaru") }
 
-        markActive(tabs, tabRecommended)
+        markActive(chips, null)
+        markBottom(bottomItems, tabRecommended)
         loadRecommendedFeed()
     }
 
@@ -362,24 +345,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-    private fun applyCompactTabs() {
-        val compactLabels = mapOf(
-            R.id.tab_recommended to "⌂",
-            R.id.tab_trending to "🔥",
-            R.id.tab_music to "🎵",
-            R.id.tab_subs to "📺",
-            R.id.tab_gaming to "🎮",
-            R.id.tab_live to "🔴"
-        )
-        compactLabels.forEach { (id, icon) ->
-            findViewById<TextView>(id).apply {
-                text = icon
-                gravity = android.view.Gravity.CENTER
-                setPadding(14, 0, 14, 0)
-            }
-        }
-    }
-
     private fun showScaleDialog() {
         val labels = UiScale.OPTIONS.map { "$it%" }.toTypedArray()
         val current = getSharedPreferences("porttube_ui", MODE_PRIVATE).getInt("ui_scale", 100)
@@ -498,7 +463,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun markActive(tabs: List<TextView>, active: TextView) {
+    private fun markActive(tabs: List<TextView>, active: TextView?) {
         for (t in tabs) {
             if (t == active) {
                 t.setBackgroundResource(R.drawable.bg_chip_active)
@@ -507,6 +472,12 @@ class MainActivity : AppCompatActivity() {
                 t.setBackgroundResource(R.drawable.bg_chip)
                 t.setTextColor(getColor(R.color.text_primary))
             }
+        }
+    }
+
+    private fun markBottom(items: List<TextView>, active: TextView) {
+        for (t in items) {
+            t.setTextColor(getColor(if (t == active) R.color.text_primary else R.color.text_secondary))
         }
     }
 
