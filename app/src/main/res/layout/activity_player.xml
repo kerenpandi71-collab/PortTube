@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/player_root"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -7,7 +8,7 @@
 
     <androidx.media3.ui.PlayerView
         android:id="@+id/player_view"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="0dp"
         android:background="#000000"
         app:layout_constraintDimensionRatio="16:9"
@@ -17,6 +18,37 @@
         app:show_buffering="when_playing"
         app:surface_type="surface_view"
         app:resize_mode="fit" />
+
+    <TextView
+        android:id="@+id/btn_fullscreen"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_margin="12dp"
+        android:gravity="center"
+        android:background="@drawable/bg_btn_dark"
+        android:elevation="8dp"
+        android:text="⛶"
+        android:textColor="@color/text_primary"
+        android:textSize="22sp"
+        android:contentDescription="Layar penuh"
+        app:layout_constraintTop_toTopOf="@id/player_view"
+        app:layout_constraintStart_toStartOf="@id/player_view" />
+
+    <TextView
+        android:id="@+id/btn_rotate"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_margin="12dp"
+        android:gravity="center"
+        android:background="@drawable/bg_btn_dark"
+        android:elevation="8dp"
+        android:text="↻"
+        android:textColor="@color/text_primary"
+        android:textSize="22sp"
+        android:contentDescription="Putar layar"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="@id/player_view"
+        app:layout_constraintEnd_toEndOf="@id/player_view" />
 
     <TextView
         android:id="@+id/btn_minimize"
