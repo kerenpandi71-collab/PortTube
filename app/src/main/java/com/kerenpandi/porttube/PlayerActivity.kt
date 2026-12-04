@@ -320,6 +320,7 @@ class PlayerActivity : PipActivity() {
         }
         playStateListener = listener
         player?.addListener(listener)
+        applyTrackSelectionCap()
 
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
@@ -383,7 +384,7 @@ class PlayerActivity : PipActivity() {
                 .setMediaMetadata(mediaMetadata)
                 .build()
             mediaSource = HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
-            btnQuality.text = "⚙ Otomatis"
+            btnQuality.text = if (selectedHeight > 0) "⚙ ${selectedHeight}p" else "⚙ Otomatis"
         } else if (!info.dashMpdUrl.isNullOrEmpty()) {
             mediaItem = MediaItem.Builder()
                 .setUri(info.dashMpdUrl)
@@ -410,6 +411,14 @@ class PlayerActivity : PipActivity() {
 
     // ===== pemilihan kualitas video =====
 
+    // Batasi resolusi di sisi ExoPlayer; berlaku juga untuk HLS/live dan DASH.
+    private fun applyTrackSelectionCap() {
+        val active = player ?: return
+        active.trackSelectionParameters = active.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(Int.MAX_VALUE, if (selectedHeight > 0) selectedHeight else Int.MAX_VALUE)
+            .build()
+    }
+
     private fun resolveTargetStream(videoCandidates: List<VideoStream>): VideoStream? {
         val sorted = videoCandidates.sortedBy { it.height }
         return if (selectedHeight > 0) {
@@ -432,7 +441,22 @@ class PlayerActivity : PipActivity() {
             .sortedBy { it.height }
             .forEach { qualities[it.height] = it }
         if (qualities.isEmpty()) {
-            toast("Kualitas tidak bisa diubah (live memakai kualitas otomatis)")
+            if (info.hlsUrl.isNullOrEmpty()) {
+                toast("Kualitas tidak bisa diubah untuk video ini")
+                return
+            }
+            // Live/HLS: kualitas diatur lewat batasan track ExoPlayer.
+            val heights = intArrayOf(144, 240, 360, 480, 720, 1080, 1440, 2160)
+            val liveLabels = heights.map { "${it}p" } + "Otomatis"
+            val liveChecked = heights.indexOf(selectedHeight).let { if (it >= 0) it else heights.size }
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Kualitas video (live)")
+                .setSingleChoiceItems(liveLabels.toTypedArray(), liveChecked) { dialog, which ->
+                    dialog.dismiss()
+                    applyQuality(if (which < heights.size) heights[which] else -1)
+                }
+                .setNegativeButton("Tutup", null)
+                .show()
             return
         }
         val entries = qualities.keys.toList()
