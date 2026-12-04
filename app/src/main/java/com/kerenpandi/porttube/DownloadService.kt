@@ -176,7 +176,7 @@ class DownloadService : Service() {
                 description = "Progres unduhan video PortTube"
                 setShowBadge(false)
             }
-            getSystemService(NotificationManager::class.java).createChannel(channel)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
 
