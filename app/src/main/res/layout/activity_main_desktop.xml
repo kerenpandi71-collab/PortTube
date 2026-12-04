@@ -100,7 +100,7 @@
         android:orientation="horizontal">
 
         <LinearLayout
-            android:layout_width="184dp"
+            android:layout_width="136dp"
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:padding="12dp"
