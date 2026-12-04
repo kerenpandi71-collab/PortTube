@@ -350,14 +350,14 @@ class MainActivity : AppCompatActivity() {
                 minHeight = dp(44)
                 isSingleLine = true
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                background = android.util.TypedValue().let {
-                    val out = android.util.TypedValue()
-                    theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
-                    androidx.core.content.ContextCompat.getDrawable(this@MainActivity, out.resourceId)
-                }
+                val selectableBackground = android.util.TypedValue()
+                theme.resolveAttribute(android.R.attr.selectableItemBackground, selectableBackground, true)
+                background = androidx.core.content.ContextCompat.getDrawable(
+                    this@MainActivity, selectableBackground.resourceId
+                )
                 setOnClickListener {
-                    hideSuggestions()
                     searchInput.setText(suggestion)
+                    hideSuggestions()
                     searchInput.setSelection(searchInput.text.length)
                     val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                     imm.hideSoftInputFromWindow(searchInput.windowToken, 0)
