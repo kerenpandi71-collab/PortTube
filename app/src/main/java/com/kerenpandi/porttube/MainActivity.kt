@@ -403,7 +403,9 @@ class MainActivity : AppCompatActivity() {
                     val qh = ServiceList.YouTube.searchQHFactory.fromQuery(query)
                     val result = SearchInfo.getMoreItems(ServiceList.YouTube, qh, page)
                     liveItems(result.items).forEach { item -> newItems.putIfAbsent(item.url, item) }
-                    if (result.hasNextPage()) freshPages[query] = result.nextPage
+                    if (result.hasNextPage() && result.nextPage != null) {
+                        freshPages[query] = result.nextPage!!
+                    }
                 } catch (e: Exception) {
                     AppErrorLog.record(this@MainActivity, "Muat live berikutnya", e.message ?: e.toString(), e)
                 }
