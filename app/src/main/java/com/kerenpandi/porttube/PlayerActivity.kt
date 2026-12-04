@@ -46,6 +46,7 @@ class PlayerActivity : PipActivity() {
     private var currentUploaderUrl: String? = null
     private var currentVideoId: String = ""
     private var playStateListener: Player.Listener? = null
+    private var autoRetryCount = 0
     private val executor = Executors.newSingleThreadExecutor()
     private val historyHandler = Handler(Looper.getMainLooper())
     private var resumePositionMs: Long = 0L
@@ -205,12 +206,16 @@ class PlayerActivity : PipActivity() {
     }
 
     private fun setupPlayer(info: StreamInfo) {
+        autoRetryCount = 0
         player = PlayerHolder.get(this)
         playerView.player = player
         // hapus listener lama supaya tidak menumpuk di player singleton
         playStateListener?.let { player?.removeListener(it) }
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) {
+                    autoRetryCount = 0
+                }
                 if (playbackState == Player.STATE_ENDED) {
                     saveCurrentHistory()
                     PlaybackService.stop(this@PlayerActivity)
@@ -221,6 +226,18 @@ class PlayerActivity : PipActivity() {
 
             override fun onPlayerError(error: PlaybackException) {
                 AppErrorLog.record(this@PlayerActivity, "Pemutaran video", error.message ?: error.errorCodeName, error)
+                if (autoRetryCount < 2) {
+                    autoRetryCount++
+                    runOnUiThread {
+                        val retryPosition = player?.currentPosition?.takeIf { it > 0L } ?: 0L
+                        errorView.visibility = View.GONE
+                        progress.visibility = View.VISIBLE
+                        if (retryPosition > 0L) player?.seekTo(retryPosition)
+                        player?.prepare()
+                        player?.play()
+                    }
+                    return
+                }
                 runOnUiThread {
                     progress.visibility = View.GONE
                     showError("Video gagal diputar (" + error.errorCodeName + "). Coba video lain atau muat ulang.")
@@ -233,6 +250,8 @@ class PlayerActivity : PipActivity() {
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
             .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(20_000)
+            .setReadTimeoutMs(30_000)
             .setDefaultRequestProperties(mapOf(
                 "Origin" to "https://www.youtube.com",
                 "Referer" to "https://www.youtube.com/"

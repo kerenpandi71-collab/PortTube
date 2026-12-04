@@ -43,7 +43,6 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var suggestionRequestId = 0
     private lateinit var searchInput: EditText
     private lateinit var suggestionsContainer: LinearLayout
-    private var isDesktopMode = false
     private val exportSubscriptions = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) try {
             contentResolver.openOutputStream(uri)?.use { it.write(SubscriptionStore.exportJson(this).toByteArray(Charsets.UTF_8)) }
@@ -68,8 +67,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        isDesktopMode = getSharedPreferences("porttube_ui", MODE_PRIVATE).getBoolean("desktop_mode", false)
-        setContentView(if (isDesktopMode) R.layout.activity_main_desktop else R.layout.activity_main)
+        setContentView(R.layout.activity_main_desktop)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -80,7 +78,7 @@ class MainActivity : AppCompatActivity() {
         progress = findViewById(R.id.progress)
         errorView = findViewById(R.id.tv_error)
 
-        adapter = VideoAdapter(isDesktopMode) { item ->
+        adapter = VideoAdapter(desktopMode = true) { item ->
             if (item is PlaylistInfoItem) {
                 // playlist belum didukung, abaikan
             } else if (item is ChannelInfoItem) {
@@ -95,16 +93,18 @@ class MainActivity : AppCompatActivity() {
                 startActivity(intent)
             }
         }
-        if (isDesktopMode) {
-            rv.post {
-                val contentWidthDp = (rv.width / resources.displayMetrics.density).toInt()
-                val columns = (contentWidthDp / 260).coerceIn(1, 5)
-                rv.layoutManager = GridLayoutManager(this, columns)
-            }
-        } else {
-            rv.layoutManager = LinearLayoutManager(this)
+        rv.post {
+            val contentWidthDp = (rv.width / resources.displayMetrics.density).toInt()
+            val columns = (contentWidthDp / 260).coerceIn(1, 5)
+            rv.layoutManager = GridLayoutManager(this, columns)
         }
         rv.adapter = adapter
+        rv.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            override fun onInterceptTouchEvent(recyclerView: RecyclerView, e: android.view.MotionEvent): Boolean {
+                hideSuggestions()
+                return false
+            }
+        })
 
         // infinite scroll: muat halaman berikutnya saat mendekati bawah daftar
         rv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -116,11 +116,6 @@ class MainActivity : AppCompatActivity() {
         })
 
         findViewById<TextView>(R.id.btn_history).setOnClickListener { showWatchHistory() }
-        findViewById<TextView>(R.id.btn_view_mode).setOnClickListener {
-            getSharedPreferences("porttube_ui", MODE_PRIVATE).edit()
-                .putBoolean("desktop_mode", !isDesktopMode).apply()
-            recreate()
-        }
         findViewById<TextView>(R.id.btn_error_logs).setOnClickListener {
             startActivity(Intent(this, ErrorLogActivity::class.java))
         }
