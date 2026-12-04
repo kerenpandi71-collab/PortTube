@@ -98,6 +98,16 @@
                 android:background="?attr/selectableItemBackground" />
 
             <TextView
+                android:id="@+id/btn_settings"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="⚙"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"
+                android:padding="@dimen/header_btn_padding"
+                android:background="?attr/selectableItemBackground" />
+
+            <TextView
                 android:id="@+id/btn_ui_scale"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -289,7 +299,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="@color/surface"
+            android:background="@drawable/bg_glass"
             android:visibility="gone">
 
             <LinearLayout

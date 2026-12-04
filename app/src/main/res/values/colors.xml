@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#00FF66</color>
-    <color name="bg">#050805</color>
-    <color name="surface">#0B140B</color>
-    <color name="accent">#00FF66</color>
-    <color name="text_primary">#C9F7D1</color>
-    <color name="text_secondary">#6FAF7F</color>
-    <color name="thumb_bg">#0D160D</color>
+    <color name="ic_launcher_background">#0A84FF</color>
+    <color name="bg">#060607</color>
+    <color name="surface">#CC1C1C1E</color>
+    <color name="accent">#0A84FF</color>
+    <color name="text_primary">#F5F5F7</color>
+    <color name="text_secondary">#9A9AA2</color>
+    <color name="thumb_bg">#1C1C1E</color>
 </resources>

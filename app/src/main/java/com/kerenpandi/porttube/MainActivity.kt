@@ -149,6 +149,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, ErrorLogActivity::class.java))
         }
         findViewById<TextView>(R.id.btn_ui_scale).setOnClickListener { showScaleDialog() }
+        findViewById<TextView>(R.id.btn_settings).setOnClickListener { showSettings() }
         findViewById<TextView>(R.id.btn_export_subs).setOnClickListener { exportSubscriptions.launch("porttube-subscriptions.json") }
         findViewById<TextView>(R.id.btn_import_subs).setOnClickListener { importSubscriptions.launch(arrayOf("application/json", "text/*")) }
 
@@ -257,6 +258,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun showFavorites() {
         startActivity(Intent(this, FavoritesActivity::class.java))
+    }
+
+    private fun showSettings() {
+        startActivity(Intent(this, SettingsActivity::class.java))
     }
 
     private fun hideChannelBar() {
