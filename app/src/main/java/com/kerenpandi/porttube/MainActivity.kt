@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.media3.ui.PlayerView
 import androidx.media3.common.Player
 import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
@@ -55,6 +56,13 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var suggestionRequestId = 0
     private lateinit var searchInput: EditText
     private lateinit var suggestionsContainer: LinearLayout
+    private lateinit var channelBar: RecyclerView
+    private val channelBarAdapter = ChannelBarAdapter { entry ->
+        startActivity(
+            Intent(this, ChannelActivity::class.java)
+                .putExtra(ChannelActivity.EXTRA_URL, entry.url)
+        )
+    }
     private val exportSubscriptions = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) try {
             contentResolver.openOutputStream(uri)?.use { it.write(SubscriptionStore.exportJson(this).toByteArray(Charsets.UTF_8)) }
@@ -142,6 +150,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.btn_ui_scale).setOnClickListener { showScaleDialog() }
         findViewById<TextView>(R.id.btn_export_subs).setOnClickListener { exportSubscriptions.launch("porttube-subscriptions.json") }
         findViewById<TextView>(R.id.btn_import_subs).setOnClickListener { importSubscriptions.launch(arrayOf("application/json", "text/*")) }
+
+        channelBar = findViewById(R.id.channel_bar)
+        channelBar.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        channelBar.adapter = channelBarAdapter
 
         searchInput = findViewById(R.id.search_input)
         suggestionsContainer = findViewById(R.id.search_suggestions)
@@ -242,10 +254,25 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, HistoryActivity::class.java))
     }
 
+    private fun hideChannelBar() {
+        if (::channelBar.isInitialized) channelBar.visibility = View.GONE
+    }
+
+    private fun showChannelBar(entries: List<SubscribedChannel>) {
+        if (!::channelBar.isInitialized) return
+        if (entries.isEmpty()) {
+            channelBar.visibility = View.GONE
+        } else {
+            channelBarAdapter.setItems(entries)
+            channelBar.visibility = View.VISIBLE
+        }
+    }
+
     private fun loadRecommendedFeed() {
         setLoading(true)
         liveMode = false
         subscriptionsMode = false
+        hideChannelBar()
         executor.execute {
             val merged = LinkedHashMap<String, InfoItem>()
             val recommendationScores = HashMap<String, Double>()
@@ -367,6 +394,7 @@ class MainActivity : AppCompatActivity() {
         setLoading(true)
         liveMode = true
         subscriptionsMode = false
+        hideChannelBar()
         liveFeedGeneration++
         val generation = liveFeedGeneration
         liveNextPages.clear()
@@ -584,6 +612,7 @@ class MainActivity : AppCompatActivity() {
         setLoading(true)
         liveMode = false
         subscriptionsMode = false
+        hideChannelBar()
         executor.execute {
             var error: String? = null
             try {
@@ -608,6 +637,7 @@ class MainActivity : AppCompatActivity() {
         setLoading(true)
         liveMode = false
         subscriptionsMode = false
+        hideChannelBar()
         executor.execute {
             var items: List<InfoItem>? = null
             var error: String? = null
@@ -681,39 +711,64 @@ class MainActivity : AppCompatActivity() {
         subscriptionsMode = true
         val channels = SubscriptionStore.getAll(this)
         executor.execute {
-            val display = ArrayList<InfoItem>()
-            val seenUrls = HashSet<String>()
+            val barEntries = ArrayList<SubscribedChannel>()
+            val mergedVideos = LinkedHashMap<String, StreamInfoItem>()
             var error: String? = null
             if (channels.isEmpty()) {
                 error = "Belum ada channel yang disubscribe.\nBuka video → tap nama channel → SUBSCRIBE"
             } else {
                 for (url in channels) {
                     try {
+                        var name = "Channel"
+                        var avatar = ""
+                        // Logo channel asli dari ChannelInfo
+                        try {
+                            val info = ChannelInfo.getInfo(ServiceList.YouTube, url)
+                            name = info.name
+                            avatar = info.thumbnails.maxByOrNull { it.height }?.url ?: ""
+                        } catch (_: Exception) {
+                            // fallback ke nama dari feed di bawah
+                        }
+                        var channelVideos: List<StreamInfoItem> = emptyList()
                         val feed = ServiceList.YouTube.getFeedExtractor(url)
                         if (feed != null) {
                             feed.fetchPage()
-                            val videos = feed.initialPage.items
+                            channelVideos = feed.initialPage.items
                                 .filterIsInstance<StreamInfoItem>()
-                                .filter { seenUrls.add(it.url) }
-                            if (videos.isNotEmpty()) {
-                                val first = videos.first()
-                                val header = ChannelInfoItem(first.serviceId, url, first.uploaderName ?: "Channel")
-                                header.thumbnails = first.uploaderAvatars
-                                display.add(header)
-                                display.addAll(videos.take(12))
-                            }
+                            channelVideos.forEach { item -> mergedVideos.putIfAbsent(item.url, item) }
                         }
+                        if (avatar.isEmpty()) {
+                            avatar = channelVideos.firstOrNull()?.uploaderAvatars
+                                ?.maxByOrNull { it.height }?.url ?: ""
+                        }
+                        if (name == "Channel") {
+                            name = channelVideos.firstOrNull()?.uploaderName ?: name
+                        }
+                        barEntries.add(SubscribedChannel(name, avatar, url))
                     } catch (_: Exception) {
                         // satu channel gagal, lanjut yang lain
                     }
                 }
-                if (display.isEmpty()) error = "Gagal memuat video dari channel langganan"
+                if (mergedVideos.isEmpty() && barEntries.isEmpty()) {
+                    error = "Gagal memuat video dari channel langganan"
+                }
             }
             kioskExtractor = null
             searchQuery = null
             nextPage = null
-            if (display.isNotEmpty()) {
-                runOnUiThread { showItems(display, groupedByChannel = true) }
+            if (mergedVideos.isNotEmpty() || barEntries.isNotEmpty()) {
+                // Terbaru dulu seperti halaman langganan YouTube
+                val sorted = mergedVideos.values.sortedByDescending { item ->
+                    try {
+                        item.uploadDate?.offsetDateTime()?.toEpochSecond() ?: Long.MIN_VALUE
+                    } catch (_: Exception) {
+                        Long.MIN_VALUE
+                    }
+                }
+                runOnUiThread {
+                    showChannelBar(barEntries)
+                    if (sorted.isNotEmpty()) showItems(sorted) else showError("Belum ada video dari channel langganan")
+                }
             } else {
                 runOnUiThread { showError(error ?: "Tidak ada video") }
             }

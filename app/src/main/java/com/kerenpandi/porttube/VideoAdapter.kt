@@ -36,6 +36,7 @@ class VideoAdapter(private val desktopMode: Boolean, private val onClick: (InfoI
         val title: TextView = v.findViewById(R.id.item_title)
         val meta: TextView = v.findViewById(R.id.item_meta)
         val duration: TextView = v.findViewById(R.id.item_duration)
+        val channelAvatar: ImageView? = v.findViewById(R.id.item_channel_avatar)
     }
 
     class ChannelVH(v: View) : RecyclerView.ViewHolder(v) {
@@ -114,6 +115,21 @@ class VideoAdapter(private val desktopMode: Boolean, private val onClick: (InfoI
             .centerCrop()
             .placeholder(R.color.thumb_bg)
             .into(holder.thumb)
+
+        holder.channelAvatar?.let { avatar ->
+            val avatarUrl = (item as? StreamInfoItem)?.uploaderAvatars
+                ?.maxByOrNull { it.height }?.url ?: ""
+            if (avatarUrl.isEmpty()) {
+                avatar.visibility = View.INVISIBLE
+            } else {
+                avatar.visibility = View.VISIBLE
+                Glide.with(avatar)
+                    .load(avatarUrl)
+                    .circleCrop()
+                    .placeholder(R.color.thumb_bg)
+                    .into(avatar)
+            }
+        }
 
         holder.itemView.setOnClickListener { onClick(item) }
     }

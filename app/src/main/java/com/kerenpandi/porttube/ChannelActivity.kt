@@ -3,10 +3,12 @@ package com.kerenpandi.porttube
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
@@ -87,6 +89,12 @@ class ChannelActivity : AppCompatActivity() {
                     channelId = info.id
                     channelName = info.name
                     findViewById<TextView>(R.id.tv_channel_name).text = info.name
+                    val avatarView = findViewById<ImageView>(R.id.channel_avatar)
+                    Glide.with(avatarView)
+                        .load(info.thumbnails.maxByOrNull { it.height }?.url ?: "")
+                        .circleCrop()
+                        .placeholder(R.color.thumb_bg)
+                        .into(avatarView)
                     val subs = if (info.subscriberCount >= 0)
                         VideoAdapter.formatViews(info.subscriberCount) + " subscriber" else ""
                     findViewById<TextView>(R.id.tv_channel_subs).text = subs
