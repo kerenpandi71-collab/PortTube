@@ -22,6 +22,11 @@ class ChannelActivity : AppCompatActivity() {
         super.attachBaseContext(UiScale.apply(newBase))
     }
 
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
 
     private lateinit var adapter: VideoAdapter
     private lateinit var rv: RecyclerView

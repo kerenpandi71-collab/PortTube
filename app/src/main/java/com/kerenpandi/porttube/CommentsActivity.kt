@@ -21,6 +21,11 @@ class CommentsActivity : AppCompatActivity() {
         super.attachBaseContext(UiScale.apply(newBase))
     }
 
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
     private lateinit var adapter: CommentAdapter
     private lateinit var rv: RecyclerView
     private lateinit var progress: View
@@ -80,7 +85,12 @@ class CommentsActivity : AppCompatActivity() {
         loadingMore = true
         executor.execute {
             var result: ListExtractor.InfoItemsPage<CommentsInfoItem>? = null
-            try { result = commentsExtractor?.getPage(page) } catch (_: Exception) { }
+            try {
+                result = commentsExtractor?.getPage(page)
+            } catch (e: Exception) {
+                AppErrorLog.record(this@CommentsActivity, "Muat komentar", e.message ?: e.toString(), e)
+                nextPage = null
+            }
             runOnUiThread {
                 loadingMore = false
                 result?.let {

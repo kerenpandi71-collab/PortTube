@@ -56,7 +56,7 @@ class PlayerActivity : PipActivity() {
     private val historySaver = object : Runnable {
         override fun run() {
             saveCurrentHistory()
-            historyHandler.postDelayed(this, 5000L)
+            historyHandler.postDelayed(this, 30_000L)
         }
     }
 
@@ -66,6 +66,7 @@ class PlayerActivity : PipActivity() {
     private var currentInfo: StreamInfo? = null
     private var selectedHeight = -1
     private var fullscreenController: PlayerFullscreenController? = null
+    private var gestureController: PlayerGestureController? = null
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,6 +83,21 @@ class PlayerActivity : PipActivity() {
         metaView = findViewById(R.id.tv_player_meta)
         progress = findViewById(R.id.player_progress)
         errorView = findViewById(R.id.tv_player_error)
+
+        gestureController = PlayerGestureController(
+            activity = this,
+            overlay = findViewById(R.id.player_gesture_overlay),
+            indicator = findViewById(R.id.gesture_indicator),
+            seekBy = { delta -> player?.seekTo((player?.currentPosition ?: 0L) + delta) },
+            onToggleController = {
+                if (playerView.isControllerFullyVisible) playerView.hideController()
+                else playerView.showController()
+            }
+        )
+        playerView.setControllerVisibilityListener { visibility ->
+            findViewById<View>(R.id.player_gesture_overlay).visibility =
+                if (visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
 
         fullscreenController = PlayerFullscreenController(
             activity = this,
@@ -341,7 +357,7 @@ class PlayerActivity : PipActivity() {
         progress.visibility = View.GONE
         saveCurrentHistory()
         historyHandler.removeCallbacks(historySaver)
-        historyHandler.postDelayed(historySaver, 5000L)
+        historyHandler.postDelayed(historySaver, 30_000L)
         PlaybackService.start(this, info.name)
     }
 
@@ -522,7 +538,12 @@ class PlayerActivity : PipActivity() {
     private fun showError(message: String) {
         progress.visibility = View.GONE
         errorView.visibility = View.VISIBLE
-        errorView.text = message
+        errorView.text = message + "\n\n(Tap untuk coba lagi)"
+        errorView.setOnClickListener {
+            val url = videoUrl ?: return@setOnClickListener
+            autoRetryCount = 0
+            loadVideo(url)
+        }
     }
 
     override fun onStop() {
@@ -532,6 +553,8 @@ class PlayerActivity : PipActivity() {
 
     override fun onDestroy() {
         historyHandler.removeCallbacks(historySaver)
+        gestureController?.detach()
+        executor.shutdownNow()
         super.onDestroy()
         playerView.player = null
         val miniPlayerVisible = getSharedPreferences("porttube_player", MODE_PRIVATE)
