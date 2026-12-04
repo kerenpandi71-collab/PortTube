@@ -203,6 +203,8 @@ class PlayerActivity : PipActivity() {
                         .putString("video_thumbnail", info.thumbnails.maxByOrNull { it.height }?.url.orEmpty())
                         .apply()
                     currentVideoId = videoIdOf(url)
+                    selectedHeight = getSharedPreferences("porttube_player", MODE_PRIVATE)
+                        .getInt("preferred_quality_height", -1)
                     refreshLikeUi()
                     refreshSubscribeUi()
                     val views = if (info.viewCount > 0) VideoAdapter.formatViews(info.viewCount) + " ditonton" else ""
@@ -243,8 +245,6 @@ class PlayerActivity : PipActivity() {
     private fun setupPlayer(info: StreamInfo) {
         autoRetryCount = 0
         currentInfo = info
-        selectedHeight = getSharedPreferences("porttube_player", MODE_PRIVATE)
-            .getInt("preferred_quality_height", -1)
         player = PlayerHolder.get(this)
         playerView.player = player
         // hapus listener lama supaya tidak menumpuk di player singleton
@@ -282,13 +282,11 @@ class PlayerActivity : PipActivity() {
                     if (info != null && selectedHeight > 0) {
                         val failedHeight = selectedHeight
                         selectedHeight = -1
-                        getSharedPreferences("porttube_player", MODE_PRIVATE)
-                            .edit().putInt("preferred_quality_height", -1).apply()
                         resumePositionMs = player?.currentPosition?.takeIf { it > 0L } ?: resumePositionMs
                         autoRetryCount = 0
                         progress.visibility = View.VISIBLE
                         errorView.visibility = View.GONE
-                        toast("Kualitas ${failedHeight}p gagal dimuat, kembali ke Otomatis")
+                        toast("Kualitas ${failedHeight}p gagal dimuat, memutar dengan Otomatis untuk video ini")
                         setupPlayer(info)
                         return@runOnUiThread
                     }
@@ -428,6 +426,7 @@ class PlayerActivity : PipActivity() {
     }
 
     private fun applyQuality(height: Int) {
+        selectedHeight = height
         getSharedPreferences("porttube_player", MODE_PRIVATE).edit()
             .putInt("preferred_quality_height", height)
             .apply()
