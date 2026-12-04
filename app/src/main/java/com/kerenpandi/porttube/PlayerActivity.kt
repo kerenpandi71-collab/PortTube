@@ -187,6 +187,7 @@ class PlayerActivity : PipActivity() {
     }
 
     private fun loadVideo(url: String) {
+        if (executor.isShutdown || isFinishing || isDestroyed) return
         progress.visibility = View.VISIBLE
         errorView.visibility = View.GONE
         executor.execute {
@@ -218,6 +219,7 @@ class PlayerActivity : PipActivity() {
                     WatchHistory.save(this@PlayerActivity, url, info.name, resumePositionMs, 0L, info.thumbnails.maxByOrNull { it.height }?.url.orEmpty(), info.uploaderName)
                     // Start playback immediately; validate related videos in the background.
                     setupPlayer(info)
+                    if (executor.isShutdown || isFinishing || isDestroyed) return@execute
                     executor.execute {
                         val playableRelatedItems = PlayableVideoFilter.filter(
                             this@PlayerActivity, info.relatedItems, "Filter video terkait"
@@ -516,6 +518,7 @@ class PlayerActivity : PipActivity() {
     }
 
     private fun autoplayNext() {
+        if (isFinishing || isDestroyed) return
         if (!autoplayPrefs().getBoolean("autoplay_enabled", true)) return
         val next = relatedForAutoplay
             .firstOrNull { it.url.isNotEmpty() && it.url != videoUrl } ?: return
@@ -625,6 +628,8 @@ class PlayerActivity : PipActivity() {
     override fun onDestroy() {
         historyHandler.removeCallbacks(historySaver)
         gestureController?.detach()
+        playStateListener?.let { player?.removeListener(it) }
+        playStateListener = null
         executor.shutdownNow()
         super.onDestroy()
         playerView.player = null
