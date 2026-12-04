@@ -17,7 +17,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.media3.ui.PlayerView
 import androidx.media3.common.Player
@@ -96,7 +95,15 @@ class MainActivity : AppCompatActivity() {
                 startActivity(intent)
             }
         }
-        rv.layoutManager = if (isDesktopMode) GridLayoutManager(this, desktopSpanCount()) else LinearLayoutManager(this)
+        if (isDesktopMode) {
+            rv.post {
+                val contentWidthDp = (rv.width / resources.displayMetrics.density).toInt()
+                val columns = (contentWidthDp / 260).coerceIn(1, 5)
+                rv.layoutManager = GridLayoutManager(this, columns)
+            }
+        } else {
+            rv.layoutManager = LinearLayoutManager(this)
+        }
         rv.adapter = adapter
 
         // infinite scroll: muat halaman berikutnya saat mendekati bawah daftar
@@ -203,14 +210,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun desktopSpanCount(): Int {
-        val widthDp = resources.configuration.screenWidthDp
-        return when {
-            widthDp >= 1200 -> 4
-            widthDp >= 800 -> 3
-            else -> 2
-        }
-    }
+
 
     private fun showWatchHistory() {
         refreshRecommendationsOnResume = true
