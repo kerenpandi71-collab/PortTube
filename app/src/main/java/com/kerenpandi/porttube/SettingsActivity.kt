@@ -1,6 +1,15 @@
 package com.kerenpandi.porttube
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.NetworkType
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import android.os.Bundle
 import android.widget.TextView
 import android.widget.Toast
@@ -40,6 +49,9 @@ class SettingsActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.row_export).setOnClickListener { exportSubscriptions.launch("porttube-subscriptions.json") }
         findViewById<TextView>(R.id.row_import).setOnClickListener { importSubscriptions.launch(arrayOf("application/json", "text/*")) }
+
+        findViewById<TextView>(R.id.row_notif).setOnClickListener { toggleNotif() }
+        findViewById<TextView>(R.id.row_check_now).setOnClickListener { checkNow() }
 
         findViewById<TextView>(R.id.row_history).setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
@@ -82,6 +94,70 @@ class SettingsActivity : AppCompatActivity() {
             "Putar otomatis berikutnya\n" + (if (autoplay) "Aktif" else "Mati")
         findViewById<TextView>(R.id.row_ui_scale).text =
             "Skala tampilan (DPI)\n$scale%"
+        val notifOn = getSharedPreferences("porttube_subscription_notifications", MODE_PRIVATE)
+            .getBoolean("enabled", true)
+        findViewById<TextView>(R.id.row_notif).text =
+            "Notifikasi langganan\n" + (if (notifOn) "Aktif - cek tiap 15 menit" else "Mati")
+    }
+
+    private fun notifEnabled(): Boolean =
+        getSharedPreferences("porttube_subscription_notifications", MODE_PRIVATE).getBoolean("enabled", true)
+
+    private fun toggleNotif() {
+        val prefs = getSharedPreferences("porttube_subscription_notifications", MODE_PRIVATE)
+        val enabled = !prefs.getBoolean("enabled", true)
+        prefs.edit().putBoolean("enabled", enabled).apply()
+        val wm = WorkManager.getInstance(this)
+        if (enabled) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            wm.enqueueUniquePeriodicWork(
+                "porttube_subscription_notifications",
+                androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
+                androidx.work.PeriodicWorkRequestBuilder<SubscriptionNotificationWorker>(15, TimeUnit.MINUTES)
+                    .setConstraints(constraints)
+                    .build()
+            )
+            Toast.makeText(this, "Notifikasi langganan: Aktif", Toast.LENGTH_SHORT).show()
+        } else {
+            wm.cancelUniqueWork("porttube_subscription_notifications")
+            wm.cancelUniqueWork("porttube_check_now")
+            Toast.makeText(this, "Notifikasi langganan: Mati", Toast.LENGTH_SHORT).show()
+        }
+        refreshRows()
+    }
+
+    private fun checkNow() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5201)
+            return
+        }
+        if (!notifEnabled()) {
+            Toast.makeText(this, "Notifikasi langganan sedang mati. Aktifkan dulu di atas.", Toast.LENGTH_LONG).show()
+            return
+        }
+        WorkManager.getInstance(this).enqueueUniqueWork(
+            "porttube_check_now",
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<SubscriptionNotificationWorker>()
+                .setConstraints(
+                    Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                )
+                .build()
+        )
+        Toast.makeText(this, "Memeriksa video baru dari channel langganan\u2026", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 5201 && grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        ) {
+            checkNow()
+        }
     }
 
     private fun appVersion(): String = try {

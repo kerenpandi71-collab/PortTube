@@ -32,10 +32,12 @@ class SubscriptionNotificationWorker(
             applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return Result.success()
 
+        val prefs = applicationContext.getSharedPreferences("porttube_subscription_notifications", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("enabled", true)) return Result.success()
+
         val channels = SubscriptionStore.getAll(applicationContext)
         if (channels.isEmpty()) return Result.success()
 
-        val prefs = applicationContext.getSharedPreferences("porttube_subscription_notifications", Context.MODE_PRIVATE)
         for (channelUrl in channels) {
             try {
                 val feed = ServiceList.YouTube.getFeedExtractor(channelUrl) ?: continue
@@ -49,11 +51,12 @@ class SubscriptionNotificationWorker(
                 val seen = prefs.getStringSet(key, emptySet())?.toHashSet() ?: HashSet()
                 val fresh = items.filter { !seen.contains(it.url) }
 
-                if (seen.isNotEmpty()) {
-                    // Umpankan dari yang paling lama ke paling baru supaya notif terakhir = terbaru
-                    for (item in fresh.reversed()) {
-                        showNotification(item)
-                    }
+                // Umpankan dari yang paling lama ke paling baru supaya notif terakhir = terbaru.
+                // Pada pengecekan pertama (baseline kosong) tetap notifkan video/live dari
+                // 24 jam terakhir agar notifikasi langsung terasa setelah instalasi.
+                val firstCheck = seen.isEmpty()
+                for (item in fresh.reversed().takeLast(3)) {
+                    if (!firstCheck || isRecent(item)) showNotification(item)
                 }
 
                 seen.addAll(items.map { it.url })
@@ -132,9 +135,20 @@ class SubscriptionNotificationWorker(
         NotificationManagerCompat.from(applicationContext).notify(item.url.hashCode(), builder.build())
     }
 
+    private fun isRecent(item: StreamInfoItem): Boolean {
+        if (item.streamType == StreamType.LIVE_STREAM) return true
+        return try {
+            val millis = item.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() ?: return false
+            millis >= System.currentTimeMillis() - RECENT_WINDOW_MS
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     companion object {
         private const val CHANNEL_UPLOADS = "porttube_subscriptions"
         private const val CHANNEL_LIVE = "porttube_live"
         private const val MAX_SEEN = 80
+        private const val RECENT_WINDOW_MS = 24L * 60 * 60 * 1000
     }
 }

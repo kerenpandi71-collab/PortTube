@@ -97,6 +97,38 @@
                 android:paddingStart="6dp"
                 android:paddingTop="18dp"
                 android:paddingBottom="6dp"
+                android:text="NOTIFIKASI"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/row_notif"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_glass"
+                android:padding="16dp"
+                android:text="Notifikasi langganan"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/row_check_now"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_glass"
+                android:padding="16dp"
+                android:text="\u23F3  Cek video baru sekarang"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="6dp"
+                android:paddingTop="18dp"
+                android:paddingBottom="6dp"
                 android:text="LANGGANAN"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp"
