@@ -278,6 +278,20 @@ class PlayerActivity : PipActivity() {
                     return
                 }
                 runOnUiThread {
+                    val info = currentInfo
+                    if (info != null && selectedHeight > 0) {
+                        val failedHeight = selectedHeight
+                        selectedHeight = -1
+                        getSharedPreferences("porttube_player", MODE_PRIVATE)
+                            .edit().putInt("preferred_quality_height", -1).apply()
+                        resumePositionMs = player?.currentPosition?.takeIf { it > 0L } ?: resumePositionMs
+                        autoRetryCount = 0
+                        progress.visibility = View.VISIBLE
+                        errorView.visibility = View.GONE
+                        toast("Kualitas ${failedHeight}p gagal dimuat, kembali ke Otomatis")
+                        setupPlayer(info)
+                        return@runOnUiThread
+                    }
                     progress.visibility = View.GONE
                     showError("Video gagal diputar (" + error.errorCodeName + "). Coba video lain atau muat ulang.")
                 }
