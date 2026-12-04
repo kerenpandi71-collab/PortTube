@@ -8,4 +8,8 @@
     <dimen name="search_height">36dp</dimen>
     <dimen name="header_btn_text_size">13sp</dimen>
     <dimen name="header_btn_padding">8dp</dimen>
+    <dimen name="content_top_padding">100dp</dimen>
+    <dimen name="content_bottom_padding">64dp</dimen>
+    <dimen name="channel_bar_height">72dp</dimen>
+    <dimen name="mini_player_height">216dp</dimen>
 </resources>

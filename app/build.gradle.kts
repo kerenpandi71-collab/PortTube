@@ -11,8 +11,8 @@ android {
         applicationId = "com.kerenpandi.porttube"
         minSdk = 26
         targetSdk = 34
-        versionCode = 34
-        versionName = "1.9.4"
+        versionCode = 35
+        versionName = "1.9.5"
     }
 
     buildTypes {

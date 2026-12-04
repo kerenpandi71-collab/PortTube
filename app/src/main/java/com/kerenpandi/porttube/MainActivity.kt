@@ -213,6 +213,8 @@ class MainActivity : AppCompatActivity() {
                 val title = prefs.getString("video_title", "")
                 prefs.edit().putBoolean("mini_player_visible", false).apply()
                 miniView.player = null
+                container.visibility = View.GONE
+                updateContentPaddings()
                 startActivity(Intent(this, PlayerActivity::class.java).apply {
                     putExtra(PlayerActivity.EXTRA_URL, url)
                     putExtra(PlayerActivity.EXTRA_TITLE, title)
@@ -224,12 +226,14 @@ class MainActivity : AppCompatActivity() {
                 activePlayer.stop()
                 PlaybackService.stop(this)
                 container.visibility = View.GONE
+                updateContentPaddings()
             }
         } else {
             container.visibility = View.GONE
             miniView.player = null
             if (visible) prefs.edit().putBoolean("mini_player_visible", false).apply()
         }
+        updateContentPaddings()
     }
 
 
@@ -249,6 +253,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun hideChannelBar() {
         if (::channelBar.isInitialized) channelBar.visibility = View.GONE
+        updateContentPaddings()
+    }
+
+    private fun updateContentPaddings() {
+        if (!::rv.isInitialized) return
+        val miniVisible = findViewById<View>(R.id.mini_player_container).visibility == View.VISIBLE
+        val top = resources.getDimensionPixelSize(R.dimen.content_top_padding) +
+            if (::channelBar.isInitialized && channelBar.visibility == View.VISIBLE)
+                resources.getDimensionPixelSize(R.dimen.channel_bar_height) else 0
+        val bottom = resources.getDimensionPixelSize(R.dimen.content_bottom_padding) +
+            if (miniVisible) resources.getDimensionPixelSize(R.dimen.mini_player_height) else 0
+        rv.setPadding(rv.paddingLeft, top, rv.paddingRight, bottom)
     }
 
     private fun showChannelBar(entries: List<SubscribedChannel>) {
@@ -259,6 +275,7 @@ class MainActivity : AppCompatActivity() {
             channelBarAdapter.setItems(entries)
             channelBar.visibility = View.VISIBLE
         }
+        updateContentPaddings()
     }
 
     private fun loadRecommendedFeed() {

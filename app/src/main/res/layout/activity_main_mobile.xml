@@ -5,9 +5,44 @@
     android:layout_height="match_parent"
     android:background="@color/bg">
 
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="@dimen/content_top_padding"
+            android:paddingBottom="@dimen/content_bottom_padding" />
+
+        <ProgressBar
+            android:id="@+id/progress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:indeterminateTint="@color/accent"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tv_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:padding="24dp"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp"
+            android:visibility="gone" />
+    </FrameLayout>
+
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
         android:orientation="vertical">
 
         <LinearLayout
@@ -17,7 +52,8 @@
             android:gravity="center_vertical"
             android:paddingStart="12dp"
             android:paddingEnd="4dp"
-            android:background="@color/surface">
+            android:background="@color/glass_header"
+            android:elevation="6dp">
 
             <TextView
                 android:layout_width="wrap_content"
@@ -90,7 +126,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:scrollbars="none"
-            android:background="@color/surface">
+            android:background="@color/glass_chips"
+            android:elevation="4dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -152,42 +189,15 @@
             android:paddingEnd="8dp"
             android:paddingTop="8dp"
             android:paddingBottom="2dp"
-            android:background="@color/bg"
+            android:background="@color/glass_header"
             android:visibility="gone" />
+    </LinearLayout>
 
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1">
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rv"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clipToPadding="false"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:paddingTop="10dp" />
-
-            <ProgressBar
-                android:id="@+id/progress"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:indeterminateTint="@color/accent"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/tv_error"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:gravity="center"
-                android:padding="24dp"
-                android:textColor="@color/text_secondary"
-                android:textSize="14sp"
-                android:visibility="gone" />
-        </FrameLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical">
 
         <LinearLayout
             android:id="@+id/mini_player_container"
@@ -195,6 +205,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:background="@drawable/bg_glass"
+            android:elevation="8dp"
             android:visibility="gone">
 
             <LinearLayout
@@ -246,16 +257,12 @@
                 app:resize_mode="fit" />
         </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#2A2A2A" />
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:orientation="horizontal"
-            android:background="@color/surface">
+            android:background="@color/glass_nav"
+            android:elevation="8dp">
 
             <TextView
                 android:id="@+id/tab_recommended"
@@ -321,6 +328,6 @@
         android:layout_gravity="top"
         android:orientation="vertical"
         android:background="@drawable/bg_suggestions"
-        android:elevation="8dp"
+        android:elevation="12dp"
         android:visibility="gone" />
 </FrameLayout>
