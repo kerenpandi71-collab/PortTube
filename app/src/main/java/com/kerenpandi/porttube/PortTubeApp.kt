@@ -70,6 +70,16 @@ class PortTubeApp : Application() {
             wm.cancelUniqueWork("porttube_check_now")
             wm.cancelUniqueWork("porttube_trending_notifications")
         }
+        // Mesin unduh yt-dlp (python + ffmpeg bundled) diinisialisasi di latar belakang.
+        Thread {
+            try {
+                com.yausername.youtubedl_android.YoutubeDL.getInstance().init(this)
+                com.yausername.youtubedl_android.FFmpeg.getInstance().init(this)
+            } catch (e: Exception) {
+                AppErrorLog.record(this, "Inisialisasi yt-dlp", e.message ?: e.toString(), e)
+            }
+        }.start()
+
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             AppErrorLog.record(this, "Crash tidak tertangani: " + thread.name, throwable.message ?: throwable.toString(), throwable)

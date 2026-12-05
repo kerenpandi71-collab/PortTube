@@ -93,12 +93,12 @@
                 android:id="@+id/btn_search"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🔍"
+                android:text="🔔"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:padding="@dimen/header_btn_padding"
                 android:background="?attr/selectableItemBackground"
-                android:contentDescription="@string/search" />
+                android:contentDescription="Cek notifikasi video baru" />
 
             <TextView
                 android:id="@+id/btn_ui_scale"

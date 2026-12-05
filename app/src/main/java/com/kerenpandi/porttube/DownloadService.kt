@@ -20,6 +20,8 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -72,10 +74,40 @@ class DownloadService : Service() {
     }
 
     private fun runDownload(url: String, title: String, notificationId: Int, audioUrl: String?): Boolean {
+        val dir = appDir()
+        // Mesin utama: yt-dlp (pilih format terbaik + gabung otomatis via ffmpeg)
+        runWithYtDlp(url, title, notificationId, dir)?.let { file ->
+            publishToGallery(file, safeName(title))
+            return file.length() > 0L
+        }
+        // Cadangan: unduhan langsung jika mesin yt-dlp belum siap / gagal
         return if (audioUrl.isNullOrBlank()) {
             downloadSingle(url, title, notificationId)
         } else {
             downloadAndMux(url, audioUrl, title, notificationId)
+        }
+    }
+
+    private fun runWithYtDlp(url: String, title: String, notificationId: Int, dir: File): File? {
+        return try {
+            val safe = safeName(title)
+            val request = YoutubeDLRequest(url).apply {
+                addOption("-o", File(dir, "$safe.%(ext)s").absolutePath)
+                addOption("-f", "bestvideo[height<=1080]+bestaudio/best")
+                addOption("--merge-output-format", "mp4")
+                addOption("--no-mtime")
+                addOption("--no-playlist")
+            }
+            YoutubeDL.getInstance().execute(request) { progress, _ ->
+                val percent = progress.toInt().coerceIn(0, 99)
+                updateProgress(title, notificationId, percent, 0L)
+            }
+            File(dir, "$safe.mp4").takeIf { it.exists() && it.length() > 0L }
+                ?: dir.listFiles { f -> f.name.startsWith(safe) && f.extension == "mp4" }
+                    ?.maxByOrNull { it.lastModified() }
+        } catch (e: Exception) {
+            AppErrorLog.record(this, "Unduh yt-dlp", e.message ?: e.toString(), e)
+            null
         }
     }
 
@@ -265,10 +297,11 @@ class DownloadService : Service() {
     }
 
     private fun updateProgress(title: String, notificationId: Int, percent: Int, written: Long) {
+        val sizeText = if (written > 0L) " (" + formatSize(written) + ")" else ""
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_porttube)
             .setContentTitle("Mengunduh: $title")
-            .setContentText("$percent% (" + formatSize(written) + ")")
+            .setContentText("$percent%$sizeText")
             .setProgress(100, percent, false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

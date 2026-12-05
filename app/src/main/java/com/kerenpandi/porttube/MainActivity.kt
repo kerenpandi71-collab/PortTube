@@ -154,10 +154,7 @@ class MainActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        findViewById<TextView>(R.id.btn_search).setOnClickListener {
-            hideSuggestions()
-            doSearch(searchInput.text.toString().trim())
-        }
+        findViewById<TextView>(R.id.btn_search).setOnClickListener { checkNotificationsNow() }
         searchInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 hideSuggestions()
@@ -249,6 +246,40 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSettings() {
         startActivity(Intent(this, SettingsActivity::class.java))
+    }
+
+    private fun checkNotificationsNow() {
+        val prefs = getSharedPreferences("porttube_subscription_notifications", MODE_PRIVATE)
+        if (!prefs.getBoolean("enabled", true) && !prefs.getBoolean("trending_enabled", true)) {
+            android.widget.Toast.makeText(this, "Semua notifikasi mati. Aktifkan di Pengaturan.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val wm = androidx.work.WorkManager.getInstance(this)
+        val constraints = androidx.work.Constraints.Builder()
+            .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
+            .build()
+        wm.enqueueUniqueWork(
+            "porttube_check_now",
+            androidx.work.ExistingWorkPolicy.REPLACE,
+            androidx.work.OneTimeWorkRequestBuilder<SubscriptionNotificationWorker>()
+                .setConstraints(constraints)
+                .build()
+        )
+        if (prefs.getBoolean("trending_enabled", true)) {
+            wm.enqueueUniqueWork(
+                "porttube_check_trending_now",
+                androidx.work.ExistingWorkPolicy.REPLACE,
+                androidx.work.OneTimeWorkRequestBuilder<SubscriptionNotificationWorker>()
+                    .setConstraints(constraints)
+                    .setInputData(
+                        androidx.work.Data.Builder()
+                            .putString(SubscriptionNotificationWorker.MODE, SubscriptionNotificationWorker.MODE_TRENDING)
+                            .build()
+                    )
+                    .build()
+            )
+        }
+        android.widget.Toast.makeText(this, "Memeriksa video baru dari langganan & trending…", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun hideChannelBar() {
