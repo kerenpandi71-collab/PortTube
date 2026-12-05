@@ -698,7 +698,6 @@ class PlayerActivity : PipActivity() {
         }
         return result
     }
-    }
 
     private fun showError(message: String) {
         progress.visibility = View.GONE
