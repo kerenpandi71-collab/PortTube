@@ -47,9 +47,28 @@ class PortTubeApp : Application() {
                     .setConstraints(constraints)
                     .build()
             )
+            val trendingEnabled = getSharedPreferences("porttube_subscription_notifications", MODE_PRIVATE)
+                .getBoolean("trending_enabled", true)
+            if (trendingEnabled) {
+                wm.enqueueUniquePeriodicWork(
+                    "porttube_trending_notifications",
+                    ExistingPeriodicWorkPolicy.UPDATE,
+                    PeriodicWorkRequestBuilder<SubscriptionNotificationWorker>(15, TimeUnit.MINUTES)
+                        .setConstraints(constraints)
+                        .setInputData(
+                            androidx.work.Data.Builder()
+                                .putString(SubscriptionNotificationWorker.MODE, SubscriptionNotificationWorker.MODE_TRENDING)
+                                .build()
+                        )
+                        .build()
+                )
+            } else {
+                wm.cancelUniqueWork("porttube_trending_notifications")
+            }
         } else {
             wm.cancelUniqueWork("porttube_subscription_notifications")
             wm.cancelUniqueWork("porttube_check_now")
+            wm.cancelUniqueWork("porttube_trending_notifications")
         }
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->

@@ -556,15 +556,28 @@ class PlayerActivity : PipActivity() {
             toast("Video belum siap")
             return
         }
-        val target = info.videoStreams
+        val progressive = info.videoStreams
             .filter { !it.content.isNullOrEmpty() && !it.isVideoOnly }
             .maxByOrNull { it.height }
-        if (target == null) {
-            toast("Video ini tidak menyediakan format unduhan video+audio")
+        if (progressive != null) {
+            DownloadService.start(this, info.name, progressive.content ?: return, null)
+            toast("Unduhan dimulai (${progressive.height}p) — lihat notifikasi")
             return
         }
-        DownloadService.start(this, info.name, target.content ?: return)
-        toast("Unduhan dimulai (${target.height}p) — lihat notifikasi")
+        // Mayoritas video modern hanya punya stream video & audio terpisah:
+        // unduh keduanya lalu digabung jadi satu MP4 oleh DownloadService.
+        val videoOnly = info.videoStreams
+            .filter { !it.content.isNullOrEmpty() && it.isVideoOnly && it.format?.mimeType?.contains("mp4") == true }
+            .maxByOrNull { it.height }
+        val audio = info.audioStreams
+            .filter { !it.content.isNullOrEmpty() && it.format?.mimeType?.contains("mp4") == true }
+            .maxByOrNull { it.averageBitrate ?: 0 }
+        if (videoOnly != null && audio != null) {
+            DownloadService.start(this, info.name, videoOnly.content ?: return, audio.content)
+            toast("Unduhan dimulai (${videoOnly.height}p + audio) — lihat notifikasi")
+        } else {
+            toast("Video ini tidak punya format unduhan yang didukung")
+        }
     }
 
     private fun autoplayPrefs() = getSharedPreferences("porttube_player", MODE_PRIVATE)
@@ -661,7 +674,30 @@ class PlayerActivity : PipActivity() {
             }
         }
         (rv.adapter as VideoAdapter).setItems(items)
-        AutoplayController.queue = items.filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>()
+        val streamItems = items.filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>()
+        // Urutkan round-robin per channel supaya autoplay tidak bertahan di satu channel.
+        AutoplayController.queue = diversifyByChannel(streamItems)
+    }
+
+    private fun diversifyByChannel(items: List<org.schabi.newpipe.extractor.stream.StreamInfoItem>):
+        List<org.schabi.newpipe.extractor.stream.StreamInfoItem> {
+        val groups = LinkedHashMap<String, MutableList<org.schabi.newpipe.extractor.stream.StreamInfoItem>>()
+        for (item in items) {
+            groups.getOrPut(item.uploaderName ?: "") { ArrayList() }.add(item)
+        }
+        val result = ArrayList<org.schabi.newpipe.extractor.stream.StreamInfoItem>(items.size)
+        var added = true
+        while (added) {
+            added = false
+            for (group in groups.values) {
+                if (group.isNotEmpty()) {
+                    result.add(group.removeAt(0))
+                    added = true
+                }
+            }
+        }
+        return result
+    }
     }
 
     private fun showError(message: String) {

@@ -14,7 +14,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.bumptech.glide.Glide
+import android.content.SharedPreferences
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 
@@ -33,6 +35,11 @@ class SubscriptionNotificationWorker(
         ) return Result.success()
 
         val prefs = applicationContext.getSharedPreferences("porttube_subscription_notifications", Context.MODE_PRIVATE)
+        if (inputData.getString(MODE) == MODE_TRENDING) {
+            if (!prefs.getBoolean("trending_enabled", true)) return Result.success()
+            checkTrending(prefs)
+            return Result.success()
+        }
         if (!prefs.getBoolean("enabled", true)) return Result.success()
 
         val channels = SubscriptionStore.getAll(applicationContext)
@@ -44,7 +51,7 @@ class SubscriptionNotificationWorker(
                 feed.fetchPage()
                 val items = feed.initialPage.items
                     .filterIsInstance<StreamInfoItem>()
-                    .take(10)
+                    .take(15)
                 if (items.isEmpty()) continue
 
                 val key = "seen_" + channelUrl.hashCode()
@@ -71,7 +78,7 @@ class SubscriptionNotificationWorker(
         return Result.success()
     }
 
-    private fun showNotification(item: StreamInfoItem) {
+    private fun showNotification(item: StreamInfoItem, trending: Boolean = false) {
         val isLive = item.streamType == StreamType.LIVE_STREAM
         val channelName = item.uploaderName?.takeIf { it.isNotBlank() } ?: "Channel langganan"
 
@@ -98,7 +105,12 @@ class SubscriptionNotificationWorker(
 
         val builder = NotificationCompat.Builder(applicationContext, channelId)
             .setSmallIcon(R.drawable.ic_stat_porttube)
-            .setContentTitle(if (isLive) "\uD83D\uDD34 $channelName sedang LIVE" else "Video baru dari $channelName")
+            .setContentTitle(when {
+                isLive -> "\uD83D\uDD34 $channelName sedang LIVE"
+                trending -> "\uD83D\uDD25 Lagi rame di beranda"
+                else -> "Video baru dari $channelName"
+            })
+            .setContentText(if (trending) "$channelName \u2022 ${item.name}" else item.name)
             .setContentText(item.name)
             .setStyle(NotificationCompat.BigTextStyle().bigText(item.name))
             .setContentIntent(pending)
@@ -135,6 +147,27 @@ class SubscriptionNotificationWorker(
         NotificationManagerCompat.from(applicationContext).notify(item.url.hashCode(), builder.build())
     }
 
+    private fun checkTrending(prefs: SharedPreferences) {
+        try {
+            val qh = ServiceList.YouTube.searchQHFactory.fromQuery(TRENDING_QUERY)
+            val info = SearchInfo.getInfo(ServiceList.YouTube, qh)
+            val items = info.relatedItems.filterIsInstance<StreamInfoItem>().take(15)
+            if (items.isEmpty()) return
+            val seen = prefs.getStringSet("seen_trending", emptySet())?.toHashSet() ?: HashSet()
+            val firstCheck = seen.isEmpty()
+            for (item in items.filter { !seen.contains(it.url) }.takeLast(3).reversed()) {
+                if (!firstCheck || isRecent(item)) showNotification(item, trending = true)
+            }
+            seen.addAll(items.map { it.url })
+            while (seen.size > MAX_SEEN) {
+                seen.remove(seen.first())
+            }
+            prefs.edit().putStringSet("seen_trending", seen).apply()
+        } catch (e: Exception) {
+            AppErrorLog.record(applicationContext, "Notifikasi trending", e.message ?: e.toString(), e)
+        }
+    }
+
     private fun isRecent(item: StreamInfoItem): Boolean {
         if (item.streamType == StreamType.LIVE_STREAM) return true
         return try {
@@ -148,7 +181,11 @@ class SubscriptionNotificationWorker(
     companion object {
         private const val CHANNEL_UPLOADS = "porttube_subscriptions"
         private const val CHANNEL_LIVE = "porttube_live"
-        private const val MAX_SEEN = 80
+        private const val MAX_SEEN = 120
         private const val RECENT_WINDOW_MS = 24L * 60 * 60 * 1000
+        private const val TRENDING_QUERY = "video trending Indonesia"
+        const val MODE = "mode"
+        const val MODE_SUBSCRIPTIONS = "subscriptions"
+        const val MODE_TRENDING = "trending"
     }
 }

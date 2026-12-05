@@ -113,6 +113,17 @@
                 android:textSize="15sp" />
 
             <TextView
+                android:id="@+id/row_trending"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_glass"
+                android:padding="16dp"
+                android:text="Notifikasi trending"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <TextView
                 android:id="@+id/row_check_now"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

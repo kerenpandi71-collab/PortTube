@@ -25,6 +25,13 @@ object AutoplayController {
 
     @Volatile
     var queue: List<StreamInfoItem> = emptyList()
+        set(value) {
+            field = value
+            playedUrls.clear()
+        }
+
+    // Video yang sudah diputar dalam satu rangkaian antrian agar tidak berulang.
+    private val playedUrls = LinkedHashSet<String>()
 
     @Volatile
     var currentUrl: String? = null
@@ -42,7 +49,16 @@ object AutoplayController {
         if (now - lastHandled < 2000L) return
         val prefs = context.getSharedPreferences("porttube_player", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("autoplay_enabled", true)) return
-        val next = queue.firstOrNull { it.url.isNotEmpty() && it.url != currentUrl } ?: return
+        var next = queue.firstOrNull { it.url.isNotEmpty() && it.url != currentUrl && !playedUrls.contains(it.url) }
+        if (next == null && playedUrls.isNotEmpty()) {
+            // Semua sudah diputar; mulai siklus baru dari antrian yang tersisa.
+            playedUrls.clear()
+            next = queue.firstOrNull { it.url.isNotEmpty() && it.url != currentUrl }
+        }
+        next ?: return
+        playedUrls.add(next.url)
+        // Konsumsi dari antrian supaya pemutaran berikutnya selalu maju, bukan terkunci di satu video.
+        queue = queue.filterNot { it.url == next.url }
         lastHandled = now
         val hook = uiCallback
         if (hook != null) {

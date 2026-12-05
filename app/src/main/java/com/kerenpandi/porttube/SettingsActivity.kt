@@ -51,6 +51,7 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.row_import).setOnClickListener { importSubscriptions.launch(arrayOf("application/json", "text/*")) }
 
         findViewById<TextView>(R.id.row_notif).setOnClickListener { toggleNotif() }
+        findViewById<TextView>(R.id.row_trending).setOnClickListener { toggleTrending() }
         findViewById<TextView>(R.id.row_check_now).setOnClickListener { checkNow() }
 
         findViewById<TextView>(R.id.row_history).setOnClickListener {
@@ -94,10 +95,41 @@ class SettingsActivity : AppCompatActivity() {
             "Putar otomatis berikutnya\n" + (if (autoplay) "Aktif" else "Mati")
         findViewById<TextView>(R.id.row_ui_scale).text =
             "Skala tampilan (DPI)\n$scale%"
-        val notifOn = getSharedPreferences("porttube_subscription_notifications", MODE_PRIVATE)
-            .getBoolean("enabled", true)
+        val notifPrefs = getSharedPreferences("porttube_subscription_notifications", MODE_PRIVATE)
+        val notifOn = notifPrefs.getBoolean("enabled", true)
+        val trendingOn = notifPrefs.getBoolean("trending_enabled", true)
         findViewById<TextView>(R.id.row_notif).text =
             "Notifikasi langganan\n" + (if (notifOn) "Aktif - cek tiap 15 menit" else "Mati")
+        findViewById<TextView>(R.id.row_trending).text =
+            "Notifikasi trending\n" + (if (trendingOn) "Aktif - video lagi rame" else "Mati")
+    }
+
+    private fun toggleTrending() {
+        val prefs = getSharedPreferences("porttube_subscription_notifications", MODE_PRIVATE)
+        val enabled = !prefs.getBoolean("trending_enabled", true)
+        prefs.edit().putBoolean("trending_enabled", enabled).apply()
+        val wm = WorkManager.getInstance(this)
+        if (enabled) {
+            wm.enqueueUniquePeriodicWork(
+                "porttube_trending_notifications",
+                androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
+                androidx.work.PeriodicWorkRequestBuilder<SubscriptionNotificationWorker>(15, TimeUnit.MINUTES)
+                    .setConstraints(
+                        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                    )
+                    .setInputData(
+                        androidx.work.Data.Builder()
+                            .putString(SubscriptionNotificationWorker.MODE, SubscriptionNotificationWorker.MODE_TRENDING)
+                            .build()
+                    )
+                    .build()
+            )
+            Toast.makeText(this, "Notifikasi trending: Aktif", Toast.LENGTH_SHORT).show()
+        } else {
+            wm.cancelUniqueWork("porttube_trending_notifications")
+            Toast.makeText(this, "Notifikasi trending: Mati", Toast.LENGTH_SHORT).show()
+        }
+        refreshRows()
     }
 
     private fun notifEnabled(): Boolean =
