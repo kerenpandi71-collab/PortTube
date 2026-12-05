@@ -98,7 +98,7 @@ class DownloadService : Service() {
                 addOption("--no-mtime")
                 addOption("--no-playlist")
             }
-            YoutubeDL.getInstance().execute(request) { progress, _ ->
+            YoutubeDL.getInstance().execute(request) { progress, _, _ ->
                 val percent = progress.toInt().coerceIn(0, 99)
                 updateProgress(title, notificationId, percent, 0L)
             }

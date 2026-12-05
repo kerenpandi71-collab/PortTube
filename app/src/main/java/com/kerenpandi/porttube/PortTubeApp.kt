@@ -74,7 +74,7 @@ class PortTubeApp : Application() {
         Thread {
             try {
                 com.yausername.youtubedl_android.YoutubeDL.getInstance().init(this)
-                com.yausername.youtubedl_android.FFmpeg.getInstance().init(this)
+                com.yausername.ffmpeg.FFmpeg.getInstance().init(this)
             } catch (e: Exception) {
                 AppErrorLog.record(this, "Inisialisasi yt-dlp", e.message ?: e.toString(), e)
             }
